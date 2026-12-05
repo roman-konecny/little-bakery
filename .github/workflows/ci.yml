@@ -1,0 +1,46 @@
+name: Verify
+on: [push, pull_request]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: little_bakery
+          POSTGRES_USER: bakery
+          POSTGRES_PASSWORD: bakery
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bakery -d little_bakery"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://bakery:bakery@localhost:5432/little_bakery?schema=public
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: test-only-disposable-ci-credential-2026
+      SITE_URL: http://localhost:3000
+      DEMO_SEED: "true"
+      DEMO_ADMIN_EMAIL: demo@littlebakery.example
+      DEMO_ADMIN_PASSWORD: disposable-ci-demo-password
+      RUN_DB_TESTS: "true"
+      SEO_INDEXABLE: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

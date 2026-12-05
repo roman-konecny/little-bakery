@@ -77,6 +77,10 @@ web_modules/
 # Next.js build output
 .next
 out
+next-env.d.ts
+.bakery-local/
+playwright-report/
+test-results/
 
 # Nuxt.js build / generate output
 .nuxt

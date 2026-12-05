@@ -1,0 +1,16 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Wheat } from "lucide-react";
+import { activeAdmin } from "@/lib/auth";
+import { LoginForm } from "@/components/admin-client";
+
+export const metadata = { title: "Přihlášení do správy" };
+export default async function LoginPage() {
+  if (await activeAdmin()) redirect("/admin");
+  return <main className="login-page" id="obsah">
+    <Link className="brand" href="/"><span><Wheat size={22} aria-hidden /></span>Little bakery</Link>
+    <h1>Přihlášení do správy</h1>
+    <LoginForm />
+    <Link className="back-link" href="/">Zpět na nabídku</Link>
+  </main>;
+}

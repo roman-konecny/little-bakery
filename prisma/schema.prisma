@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  READY
+  COLLECTED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ReservationSource {
+  ONLINE
+  PHONE
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+model Product {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  description     String
+  category        String
+  photo           String?
+  photoAlt        String?
+  price           Int
+  dailyCapacity   Int
+  active          Boolean  @default(true)
+  position        Int      @default(0)
+  reservationItems ReservationItem[]
+  capacityOverrides DailyProductCapacity[]
+
+  @@index([active, position])
+}
+
+model DailyProductCapacity {
+  productId  String
+  pickupDate DateTime @db.Date
+  capacity   Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, pickupDate])
+  @@index([pickupDate])
+}
+
+model Reservation {
+  id                 String            @id @default(cuid())
+  reference          String            @unique
+  tokenHash          String            @unique
+  idempotencyKey     String            @unique
+  requestHash        String
+  pickupDate         DateTime          @db.Date
+  windowStart        String
+  windowEnd          String
+  pickupEndsAt       DateTime          @db.Timestamptz(3)
+  cutoffAt           DateTime          @db.Timestamptz(3)
+  status             ReservationStatus @default(CONFIRMED)
+  source             ReservationSource
+  paymentStatus      PaymentStatus     @default(UNPAID)
+  keepInProduction   Boolean           @default(false)
+  name               String
+  email              String?
+  phone              String?
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  items              ReservationItem[]
+
+  @@index([pickupDate, status])
+}
+
+model ReservationItem {
+  reservationId String
+  productId     String
+  productName   String
+  unitPrice     Int
+  quantity      Int
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([reservationId, productId])
+  @@index([productId])
+}
+
+model BakerySettings {
+  id            Int     @id @default(1)
+  openingDays   Int[]
+  pickupWindows Json
+  cutoffTime    String
+  horizonDays   Int
+  email         String?
+  phone         String?
+  street        String?
+  city          String?
+  postalCode    String?
+}
+
+model AdminUser {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  passwordHash String
+  active       Boolean @default(true)
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
