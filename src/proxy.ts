@@ -6,7 +6,7 @@ export default async function proxy(request: NextRequest) {
   if ((path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login") {
     const { getToken } = await import("next-auth/jwt");
     const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-    if (!token) {
+    if (!token || token.actor === "customer") {
       const response = NextResponse.redirect(new URL("/admin/login", request.url), request.method === "POST" ? 303 : 307);
       response.headers.set("x-request-id", id);
       response.headers.set("cache-control", "private, no-store");

@@ -197,8 +197,11 @@
 .plan-board-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px; }
 .plan-board-header h2 { font-family: var(--font-text); font-size: 18px; font-weight: 760; }
 .plan-board-header p { color: var(--muted); margin-top: 4px; font-size: 13px; }
-.plan-board-header .plan-day-total { margin: 0; padding: 7px 10px; border-radius: 7px; background: var(--tint); color: var(--primary); }
-.plan-day-total strong { font-size: 15px; }
+.plan-scroll-note { display: none; }
+.plan-value { display: flex; flex-wrap: wrap; gap: 8px 26px; padding: 12px 16px; }
+.plan-value > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; }
+.plan-value dt { color: var(--muted); font-size: 13px; }
+.plan-value dd { margin: 0; color: var(--foreground); font-weight: 750; }
 .plan-hint { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; margin-top: 11px; }
 .plan-note { color: var(--muted); font-size: 13px; padding: 10px 16px; }
 .plan-note strong { color: var(--foreground); }
@@ -209,9 +212,9 @@
 .ops-plan-table .admin-table :is(td, th) { padding: 10px 16px; }
 .schedule-table th:not(:first-child) { text-align: right; white-space: nowrap; }
 .schedule-table td { min-width: 66px; text-align: right; }
-.schedule-table th:first-child { width: 40%; overflow-wrap: anywhere; }
+.schedule-table th:first-child { width: 28%; overflow-wrap: anywhere; }
 .ops-plan-table tbody th { font-size: 14px; font-weight: 740; }
-.ops-plan-table td:last-child strong { font-size: 15px; color: var(--primary); }
+.ops-plan-table td strong { font-size: 15px; color: var(--primary); }
 .plan-zero { color: #747b70; }
 .capacity-panel { margin-top: 16px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
 .capacity-panel summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 16px; font-size: 14px; font-weight: 750; color: var(--primary); }
@@ -224,6 +227,31 @@
 .capacity-product span { color: var(--muted); font-size: 12px; }
 .capacity-row input[type=number] { width: 100%; }
 .capacity-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.closing-saved { margin-left: auto; font-size: 12px; color: var(--muted); }
+.closing-form { padding-bottom: 16px; }
+.closing-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px 12px;
+  margin-bottom: 12px;
+  padding: 9px 10px;
+}
+.closing-row legend { font-weight: 730; font-size: 13px; overflow-wrap: anywhere; }
+.closing-row legend span { margin-left: 6px; color: var(--muted); font-weight: 500; }
+.closing-row label { display: grid; align-content: end; gap: 3px; font-size: 12px; }
+.closing-row input { width: 100%; }
+.capability-settings { margin-top: 21px; }
+.capability-settings h2, .recurring-order h2, .recurring-create h2 { font: 760 18px var(--font-text); }
+.capability-row, .recurring-order { margin-top: 10px; border: 1px solid var(--border); padding: 14px; border-radius: 9px; background: var(--surface); }
+.capability-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.recurring-order header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.capability-row p, .recurring-order p { color: var(--muted); font-size: 13px; margin-top: 5px; }
+.recurring-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr)); gap: 12px; }
+.recurring-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; margin-block: 10px; }
+.recurring-actions label { display: grid; gap: 4px; font-size: 12px; }
+.recurring-dates { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-block: 9px; }
+.recurring-dates li { display: grid; font-size: 12px; color: var(--muted); }
+.recurring-dates a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1120px) {
   .pickup-layout { grid-template-columns: minmax(0, 1fr) 205px; gap: 15px; }
 }
@@ -266,15 +294,21 @@
   .plan-board { margin-top: 13px; }
   .plan-board-header { padding: 12px 10px; gap: 9px; }
   .plan-board-header p, .plan-note { font-size: 12px; }
+  .plan-scroll-note { display: block; }
   .plan-note { padding-inline: 10px; }
   .ops-plan-table .admin-table :is(td, th) { padding: 8px 7px; font-size: 11px; }
   .ops-plan-table .admin-table tbody th { font-size: 12px; }
   .schedule-table td { min-width: 55px; }
+  .schedule-table th:not(:first-child) { white-space: normal; }
   .schedule-table th:first-child { position: sticky; left: 0; z-index: 1; width: 34%; min-width: 105px; max-width: 140px; background: var(--surface); }
   .schedule-table :is(thead, tfoot) th:first-child { background: #ebefe7; }
   .capacity-row { grid-template-columns: minmax(0, 1fr) 68px; }
   .capacity-actions { grid-column: 1 / -1; }
   .admin-area .capacity-actions .ops-button, .admin-area .settings-window .ops-icon-button { min-height: 44px; }
+  .plan-value { padding-inline: 8px; }
+  .closing-row { gap: 6px; min-width: 0; }
+  .closing-row legend span { display: block; margin-left: 0; }
+  .closing-row input { min-width: 0; padding-inline: 5px; }
 }
 @media (max-width: 360px) {
   .admin-area .admin-header nav { gap: 3px; justify-content: space-between; }
@@ -288,9 +322,9 @@
   .admin-area .admin-main { padding: 0; }
   .ops-page-heading { margin-bottom: 12px; }
   .plan-board { border-color: #ccc; }
-  .plan-board-header .plan-day-total { color: black; background: transparent; padding: 0; }
   .ops-plan-table .admin-table :is(td, th) { padding: 7px 4px; font-size: 11px; }
+  .schedule-table th:not(:first-child) { white-space: normal; }
   .schedule-table td { min-width: 0; }
   .schedule-table th:first-child { position: static; width: auto; min-width: 0; max-width: none; }
-  .ops-plan-table td:last-child strong { color: black; }
+  .ops-plan-table td strong { color: black; font-size: inherit; }
 }

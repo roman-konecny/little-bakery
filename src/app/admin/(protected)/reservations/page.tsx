@@ -6,9 +6,11 @@ import { AdminDayPicker, adminDate, adminLink, type AdminQuery } from "@/compone
 import { PhoneBooking, PickupDetails, PickupNext, WindowReady } from "@/components/pickup-controls";
 import { requireAdminPage } from "@/lib/auth";
 import { catalog, getSettings } from "@/lib/bakery";
+import { getCapabilities } from "@/lib/capabilities";
 import { db } from "@/lib/db";
-import { cutoffFor, dateInDb, pickupWindows, selectableDates, statusLabels, type Status } from "@/lib/domain";
+import { cutoffFor, dateInDb, pickupWindows, selectableDates, sourceLabels, statusLabels, type Status } from "@/lib/domain";
 import { money, reservationCount } from "@/lib/format";
+import { orderTotal } from "@/lib/order-totals";
 
 export const metadata = { title: "Rezervace" };
 
@@ -17,7 +19,7 @@ const filters = [
   ["", "Všechny"], ["CONFIRMED", "K přípravě"], ["READY", "K výdeji"],
   ["COLLECTED", "Vydané"], ["NO_SHOW", "Nevyzvednuté"], ["CANCELLED", "Zrušené"],
 ] as const;
-const orderPriority: Record<Status, number> = { READY: 0, CONFIRMED: 1, COLLECTED: 2, NO_SHOW: 3, CANCELLED: 4 };
+const orderPriority: Record<Status, number> = { READY: 0, CONFIRMED: 1, COLLECTED: 2, NO_SHOW: 3, CANCELLED: 4, PENDING_PAYMENT: 5 };
 
 function fold(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -29,17 +31,21 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
   const date = await adminDate(query);
   const status = filters.find(([value]) => value === query.status)?.[0] ?? "";
   const search = z.string().max(100).catch("").parse(query.q).trim();
-  const [settings, products, reservations] = await Promise.all([
+  const [settings, products, reservations, enabled] = await Promise.all([
     getSettings(), catalog(date),
     db.reservation.findMany({
-      where: { pickupDate: dateInDb(date) },
+      where: {
+        pickupDate: dateInDb(date), status: { not: "PENDING_PAYMENT" },
+        NOT: { status: "CANCELLED", checkoutPayment: { is: { status: "PENDING" } } },
+      },
       select: {
         id: true, name: true, reference: true, source: true, email: true, phone: true, status: true, paymentStatus: true,
-        windowStart: true, windowEnd: true, cutoffAt: true, pickupEndsAt: true,
-        items: { select: { productId: true, productName: true, unitPrice: true, quantity: true }, orderBy: { productName: "asc" } },
+        windowStart: true, windowEnd: true, cutoffAt: true, pickupEndsAt: true, recurringOrigin: { select: { id: true } },
+        checkoutPayment: { select: { status: true, provider: true } },
+        items: { select: { productId: true, productName: true, unitPrice: true, quantity: true, freeQuantity: true }, orderBy: { productName: "asc" } },
       },
       orderBy: [{ windowStart: "asc" }, { windowEnd: "asc" }, { createdAt: "asc" }],
-    }),
+    }), getCapabilities(),
   ]);
 
   const now = new Date();
@@ -53,7 +59,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
   const orders = reservations.map(order => ({
     ...order,
     window: order.windowStart + "–" + order.windowEnd,
-    total: order.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+    total: orderTotal(order.items),
     late: now >= order.cutoffAt || now >= cutoff,
     ended: now >= order.pickupEndsAt,
   }));
@@ -76,6 +82,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
 
     <div className="ops-toolbar">
       <AdminDayPicker date={date} path={path} status={status} search={search} />
+      {enabled.recurring && <Link className="ops-button quiet" href="/admin/reservations/recurring">Opakované rezervace</Link>}
       <form className="ops-search" action={path} method="get" role="search" aria-label="Hledat rezervace">
         <input type="hidden" name="date" value={date} />
         {status && <input type="hidden" name="status" value={status} />}
@@ -114,7 +121,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
               return <article className="pickup-row" key={order.id} data-status={order.status} aria-label={order.name}>
                 <div className="pickup-customer">
                   <h3>{order.name}</h3>
-                  <span><span className="order-reference">{order.reference}</span><span aria-hidden>·</span><span>{order.source === "PHONE" ? "Telefon" : "Online"}</span></span>
+                  <span><span className="order-reference">{order.reference}</span><span aria-hidden>·</span><span>{sourceLabels[order.source]}</span></span>
                 </div>
                 <div className="pickup-items">
                   <strong>{units} ks <span aria-hidden>·</span> {money(order.total)}</strong>
@@ -123,11 +130,18 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
                 <div className="pickup-state">
                   <span className="pickup-status" data-status={order.status}>{statusLabels[order.status]}</span>
                   {order.status !== "CANCELLED" && order.status !== "NO_SHOW" &&
-                    <span className="pickup-payment">{order.paymentStatus === "PAID" ? "Zaplaceno" : order.total ? "Nezaplaceno" : "Bez platby"}</span>}
+                    <span className="pickup-payment">{order.paymentStatus === "PAID"
+                      ? (order.checkoutPayment?.provider === "DEMO" ? "Zaplaceno nanečisto" : order.checkoutPayment ? "Zaplaceno kartou (test)" : "Zaplaceno")
+                      : order.total ? "Nezaplaceno" : "Bez platby"}</span>}
+                  {order.checkoutPayment?.status === "REFUND_PENDING" && <span className="pickup-payment">Vrácení platby se zpracovává</span>}
+                  {order.checkoutPayment?.status === "REFUNDED" && <span className="pickup-payment">
+                    {order.checkoutPayment.provider === "DEMO" ? "Vrácení platby simulováno" : "Platba vrácena"}
+                  </span>}
                 </div>
                 <div className="pickup-actions">
                   <PickupNext key={order.status + order.paymentStatus} order={order} />
-                  <PickupDetails order={order} />
+                  <PickupDetails order={order} allowRecurring={enabled.recurring && !order.recurringOrigin && order.source !== "RECURRING" &&
+                    ["CONFIRMED", "READY", "COLLECTED"].includes(order.status)} />
                 </div>
               </article>;
             })}

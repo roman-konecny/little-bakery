@@ -87,6 +87,9 @@ mark { background: transparent; }
 .cart-empty p, .cart-footnote { color: var(--muted); margin: 6px 0 0; font-size: 13px; }
 .cart-total { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; margin: 13px 0; border-top: 1px solid var(--border); font-weight: 700; }
 .cart-total strong { color: var(--primary); font-size: 20px; }
+.cart-reward { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; font-weight: 650; }
+.cart-reward select { width: 100%; }
+.cart-discount { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; color: var(--primary); font-size: 13px; }
 .cart-checkout { width: 100%; }
 .cart-lines { padding: 0; margin: 12px 0; list-style: none; }
 .cart-lines li { display: flex; align-items: center; gap: 8px; padding-block: 9px; }
@@ -115,6 +118,9 @@ mark { background: transparent; }
 .checkout-main { max-width: 720px; }
 .checkout-flow { display: grid; gap: 16px; }
 .checkout-flow .cart-panel { position: static; }
+.checkout-account { margin-bottom: 15px; color: var(--muted); }
+.checkout-account a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.checkout-payment { margin-top: 12px; }
 .checkout-flow .cart-panel > .button { width: 100%; margin-top: 13px; }
 .form-panel, .admin-detail { background: var(--surface); border: 1px solid var(--border); padding: 20px; border-radius: 11px; }
 .field-grid { display: grid; gap: 14px; justify-items: start; }
@@ -125,7 +131,7 @@ legend { font-size: 18px; font-weight: 750; margin-bottom: 8px; }
 .field-grid label:not(.check) { display: block; }
 .field-grid label:not(.check) :is(input, select, textarea) { width: 100%; display: block; margin-top: 4px; }
 .field-grid label > small { color: var(--muted); font-weight: 500; }
-:where(input:not([type=checkbox],[type=hidden]), textarea, .field-grid select, .admin-filters select) { color: var(--foreground); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; background: var(--surface); min-height: 40px; }
+:where(input:not([type=checkbox],[type=hidden]), textarea, .field-grid select, .admin-filters select, .cart-reward select) { color: var(--foreground); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; background: var(--surface); min-height: 40px; }
 input[type=checkbox] { accent-color: var(--primary); }
 .optional { font-weight: 400; color: var(--muted); }
 .notice { padding: 10px 12px; margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: var(--surface); overflow-wrap: anywhere; }
@@ -134,8 +140,17 @@ input[type=checkbox] { accent-color: var(--primary); }
 .error-page p, .error-page .button { margin-top: 14px; }
 .reservation-page, .login-page { width: min(100% - 36px, 600px); margin-inline: auto; }
 .reservation-page .form-panel { margin-top: 16px; }
+.demo-login-panel p { color: var(--muted); }
+.demo-login-buttons { display: grid; width: 100%; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.demo-login-buttons .button { width: 100%; min-height: 44px; }
 .reservation-page .status-tag { margin: 14px 0 0; }
 .reservation-page .back-link { margin: 12px 0 0; }
+.loyalty-card { background: #edf2e8; }
+.loyalty-heading { display: flex; width: 100%; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.loyalty-heading strong { color: #35523b; font-variant-numeric: tabular-nums; }
+.loyalty-stamps { display: grid; width: 100%; max-width: 380px; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: clamp(4px, 1.4vw, 8px); }
+.loyalty-stamps span { aspect-ratio: 1; border: 1px solid #6f826b; border-radius: 50%; }
+.loyalty-stamps span[data-earned="true"] { background: #4b694c; border-color: #4b694c; }
 .reservation-reference { margin-top: 6px; color: var(--muted); }
 .login-page { max-width: 420px; padding-block: 75px; }
 .login-page h1 { font-size: clamp(2rem, 6vw, 2.8rem); margin: 21px 0 13px; }

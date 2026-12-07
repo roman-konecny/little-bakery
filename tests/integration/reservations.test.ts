@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { catalog, changeStatus, createReservation, getSettings, markWindowReady, production, productSchema, recordPickupPayment, reservationByToken, saveDailyCapacity, saveProduct } from "@/lib/bakery";
+import { catalog, changeStatus, createReservation, getSettings, markWindowReady, production, productSchema, recordPickupPayment, reservationByToken, saveClosing, saveDailyCapacity, saveProduct, saveWalkInPlan } from "@/lib/bakery";
+import { getCapabilities, setCapability } from "@/lib/capabilities";
 import { db } from "@/lib/db";
-import { dateInDb, pickupWindows, selectableDates } from "@/lib/domain";
+import { addDays, dateInDb, localDate, pickupWindows, selectableDates } from "@/lib/domain";
+import { fillRecurring, setRecurringStatus, skipRecurringDate, startRecurring } from "@/lib/recurring";
 
 describe.runIf(process.env.RUN_DB_TESTS === "true")("reservations with PostgreSQL", () => {
   const run = randomUUID();
@@ -131,13 +133,24 @@ describe.runIf(process.env.RUN_DB_TESTS === "true")("reservations with PostgreSQ
   it("keeps contact details out of reservation logs", async () => {
     const spy = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      const productId = await product(1);
+      const productId = await product(3);
       const { token } = await createReservation(order([{ productId, quantity: 1 }]), "ONLINE");
+      await changeStatus({ id: "", token, target: "CANCELLED", allowLate: false });
+      const collected = await createReservation(order([{ productId, quantity: 1 }]), "ONLINE");
+      await changeStatus({ id: "", token: collected.token, target: "READY", allowLate: false });
+      await changeStatus({ id: "", token: collected.token, target: "COLLECTED", allowLate: false, markPaid: true });
+      const missed = await createReservation(order([{ productId, quantity: 1 }]), "ONLINE");
+      const reservation = (await reservationByToken(missed.token))!;
+      await db.reservation.update({ where: { id: reservation.id }, data: { pickupEndsAt: new Date(0) } });
+      await changeStatus({ id: reservation.id, target: "NO_SHOW", allowLate: false });
       const logs = JSON.stringify(spy.mock.calls);
-      expect(logs).toContain("reservation.created");
+      for (const event of ["reservation.created", "reservation.cancelled", "reservation.collected", "reservation.no_show"]) {
+        expect(logs).toContain(event);
+      }
       expect(logs).not.toContain(run);
       expect(logs).not.toContain("private-fixture");
       expect(logs).not.toContain(token);
+      expect(logs).not.toContain(reservation.id);
     } finally { spy.mockRestore(); }
   });
 
@@ -159,5 +172,107 @@ describe.runIf(process.env.RUN_DB_TESTS === "true")("reservations with PostgreSQ
     await recordPickupPayment(ready.id);
     await recordPickupPayment(ready.id);
     expect((await reservationByToken(first.token))?.paymentStatus).toBe("PAID");
+  });
+
+  it("uses one capacity budget for the counter and reservations and values them separately", async () => {
+    const productId = await product(5);
+    const before = await production(date);
+    await createReservation(order([{ productId, quantity: 2 }]), "ONLINE");
+    await db.product.update({ where: { id: productId }, data: { price: 10000 } });
+    await saveWalkInPlan(date, productId, 2);
+    const view = await production(date);
+    expect(view.rows.find(row => row.id === productId)).toMatchObject({ reserved: 2, walkIn: 2, total: 4, remaining: 1 });
+    expect(view.reservationValue - before.reservationValue).toBe(19000);
+    expect(view.walkInValue - before.walkInValue).toBe(20000);
+    expect((await catalog(date)).find(row => row.id === productId)?.available).toBe(1);
+    await expect(saveDailyCapacity(date, productId, 3)).rejects.toThrow("capacity_below_plan");
+    await expect(saveWalkInPlan(date, productId, 4)).rejects.toThrow("capacity_below_plan");
+    const outcomes = await Promise.allSettled([
+      saveWalkInPlan(date, productId, 3), createReservation(order([{ productId, quantity: 1 }]), "PHONE"),
+    ]);
+    expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect((await production(date)).rows.find(row => row.id === productId)).toMatchObject({ total: 5, remaining: 0 });
+  });
+
+  it("reconciles daily close with collected units, fails atomically and gates weekday advice", async () => {
+    const productId = await product(10);
+    const other = await product(10);
+    const recordedDate = addDays(date, -28);
+    const receipt = await createReservation(order([{ productId, quantity: 1 }]), "ONLINE");
+    const reservation = (await reservationByToken(receipt.token))!;
+    await db.reservation.update({
+      where: { id: reservation.id },
+      data: { pickupDate: dateInDb(recordedDate), pickupEndsAt: new Date(0), cutoffAt: new Date(0) },
+    });
+    const close = { productId, actualProduced: 5, walkInSold: 3, unsold: 1 };
+    await expect(saveClosing(recordedDate, [close])).rejects.toThrow("closing_pending");
+    await changeStatus({ id: reservation.id, target: "READY", allowLate: false });
+    await changeStatus({ id: reservation.id, target: "COLLECTED", allowLate: false });
+    await expect(saveClosing(recordedDate, [close, { ...close, productId: other }])).rejects.toThrow("closing_balance");
+    expect(await db.dailyProduction.count({ where: { productId } })).toBe(0);
+    await saveClosing(recordedDate, [close]);
+    await saveClosing(addDays(date, -35), [{ productId, actualProduced: 7, walkInSold: 6, unsold: 1 }]);
+    await saveClosing(addDays(date, -42), [{ productId, actualProduced: 10, walkInSold: 9, unsold: 1 }]);
+    await saveClosing(addDays(date, -49), [{ productId, actualProduced: 2, walkInSold: 2, unsold: 0 }]);
+    const settings = await db.bakerySettings.findUniqueOrThrow({ where: { id: 1 } });
+    try {
+      vi.stubEnv("RELEASE_DEMAND_RECOMMENDATIONS", "false");
+      await expect(setCapability("recommendations", true)).rejects.toThrow("missing");
+      expect((await production(date)).recommendations).toBeNull();
+      vi.stubEnv("RELEASE_DEMAND_RECOMMENDATIONS", "true");
+      await setCapability("recommendations", true);
+      expect((await production(date)).recommendations?.get(productId)).toMatchObject({ quantity: 6, comparable: 3, soldOut: 1 });
+      expect((await production(date)).rows.find(row => row.id === productId)?.walkIn).toBe(0);
+      expect((await production(recordedDate)).rows.find(row => row.id === productId)?.actual).toMatchObject(close);
+    } finally {
+      await db.bakerySettings.update({ where: { id: 1 }, data: { recommendationsEnabled: settings.recommendationsEnabled } });
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("gates recurring changes, reports capacity conflicts and preserves booked occurrences on disable", async () => {
+    const productId = await product(2);
+    const receipt = await createReservation(order([{ productId, quantity: 1 }]), "ONLINE");
+    const origin = (await reservationByToken(receipt.token))!;
+    const next = addDays(date, 7);
+    const settings = await db.bakerySettings.findUniqueOrThrow({ where: { id: 1 } });
+    let recurringId: string | undefined;
+    try {
+      vi.stubEnv("RELEASE_RECURRING", "false");
+      await expect(startRecurring(origin.id)).rejects.toThrow("missing");
+      vi.stubEnv("RELEASE_RECURRING", "true");
+      await setCapability("recurring", false);
+      expect((await getCapabilities()).recurring).toBe(false);
+      await expect(startRecurring(origin.id)).rejects.toThrow("missing");
+      await setCapability("recurring", true);
+      await startRecurring(origin.id);
+      await startRecurring(origin.id);
+      recurringId = (await db.recurringSchedule.findUniqueOrThrow({ where: { originReservationId: origin.id } })).id;
+      const profile = await getSettings();
+      if (addDays(date, 14) <= addDays(localDate(), profile.horizonDays)) await skipRecurringDate(recurringId, addDays(date, 14));
+      await saveWalkInPlan(next, productId, 2);
+      expect(await fillRecurring(recurringId)).toMatchObject({ count: 0, conflicts: [next] });
+      await setRecurringStatus(recurringId, "PAUSED");
+      await expect(fillRecurring(recurringId)).rejects.toThrow("status");
+      await setRecurringStatus(recurringId, "ACTIVE");
+      await saveWalkInPlan(next, productId, 0);
+      const filled = await Promise.all([fillRecurring(recurringId), fillRecurring(recurringId)]);
+      expect(filled.map(result => result.count).sort()).toEqual([0, 1]);
+      const booked = await db.reservation.findFirstOrThrow({ where: { recurringScheduleId: recurringId } });
+      expect(booked).toMatchObject({ source: "RECURRING", pickupDate: dateInDb(next), paymentStatus: "UNPAID" });
+      await expect(skipRecurringDate(recurringId, next)).rejects.toThrow("conflict");
+      await setCapability("recurring", false);
+      await expect(fillRecurring(recurringId)).rejects.toThrow("missing");
+      await changeStatus({ id: booked.id, target: "READY", allowLate: false });
+      await changeStatus({ id: booked.id, target: "COLLECTED", allowLate: false, markPaid: true });
+      expect(await db.reservation.count({ where: { recurringScheduleId: recurringId, status: "COLLECTED" } })).toBe(1);
+    } finally {
+      await db.bakerySettings.update({ where: { id: 1 }, data: { recurringEnabled: settings.recurringEnabled } });
+      vi.unstubAllEnvs();
+      if (recurringId) {
+        await db.reservation.deleteMany({ where: { recurringScheduleId: recurringId } });
+        await db.recurringSchedule.delete({ where: { id: recurringId } });
+      }
+    }
   });
 });

@@ -4,10 +4,16 @@ export function hash(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-export function sign(scope: string, value: string) {
+export function applicationSecret() {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret || secret.length < 32) throw new Error("Missing application secret");
-  return createHmac("sha256", secret).update(scope).update("\0").update(value).digest("base64url");
+  if (!secret || secret.length < 32 || secret === "replace-with-a-random-secret-at-least-32-characters") {
+    throw new Error("Missing application secret");
+  }
+  return secret;
+}
+
+export function sign(scope: string, value: string) {
+  return createHmac("sha256", applicationSecret()).update(scope).update("\0").update(value).digest("base64url");
 }
 
 export function hashPassword(password: string) {

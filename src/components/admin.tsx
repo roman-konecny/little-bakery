@@ -5,7 +5,8 @@ import { getSettings, inProduction } from "@/lib/bakery";
 import { db } from "@/lib/db";
 import { AdminDateField } from "./admin-client";
 
-export type AdminQuery = { date?: string; success?: string; error?: string; support?: string; status?: string; q?: string; capacity?: string };
+export type AdminQuery = { date?: string; success?: string; error?: string; support?: string; status?: string; q?: string;
+  capacity?: string; walkIn?: string; closing?: string };
 
 export function AdminNotice({ query }: { query: AdminQuery }) {
   const code = query.error && Object.hasOwn(errors, query.error) ? query.error as keyof typeof errors : "unavailable";
@@ -20,11 +21,12 @@ export async function adminDate(query: AdminQuery) {
   if (explicit) return explicit;
   const today = localDate();
   const pickupDate = dateInDb(today);
-  const [reservation, settings] = await Promise.all([
+  const [reservation, counterPlan, settings] = await Promise.all([
     db.reservation.findFirst({ where: { pickupDate, ...inProduction }, select: { id: true } }),
+    db.dailyProduction.findFirst({ where: { pickupDate, walkIn: { gt: 0 } }, select: { productId: true } }),
     getSettings(),
   ]);
-  return reservation ? today : selectableDates(settings)[0] ?? today;
+  return reservation || counterPlan ? today : selectableDates(settings)[0] ?? today;
 }
 
 export function adminLink(path: string, date: string, status?: string, search?: string) {

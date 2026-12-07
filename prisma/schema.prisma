@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum ReservationStatus {
+  PENDING_PAYMENT
   CONFIRMED
   READY
   COLLECTED
@@ -18,11 +19,54 @@ enum ReservationStatus {
 enum ReservationSource {
   ONLINE
   PHONE
+  RECURRING
+}
+
+enum RecurringStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
 }
 
 enum PaymentStatus {
   UNPAID
   PAID
+}
+
+enum CheckoutPaymentStatus {
+  PENDING
+  PAID
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum CheckoutPaymentProvider {
+  STRIPE
+  DEMO
+}
+
+model Customer {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String?
+  demoIdentity String?       @unique
+  reservations Reservation[]
+}
+
+model CheckoutPayment {
+  id            String                @id @default(cuid())
+  reservationId String               @unique
+  reservation   Reservation           @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  expiresAt     DateTime              @db.Timestamptz(3)
+  amount        Int
+  provider      CheckoutPaymentProvider @default(STRIPE)
+  status        CheckoutPaymentStatus @default(PENDING)
+  sessionId     String?               @unique
+  intentId      String?               @unique
+  refundId      String?
+
+  @@index([status, expiresAt])
 }
 
 model Product {
@@ -39,6 +83,7 @@ model Product {
   position        Int      @default(0)
   reservationItems ReservationItem[]
   capacityOverrides DailyProductCapacity[]
+  productionDays DailyProduction[]
 
   @@index([active, position])
 }
@@ -48,6 +93,19 @@ model DailyProductCapacity {
   pickupDate DateTime @db.Date
   capacity   Int
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, pickupDate])
+  @@index([pickupDate])
+}
+
+model DailyProduction {
+  productId      String
+  pickupDate     DateTime @db.Date
+  walkIn         Int      @default(0)
+  actualProduced Int?
+  walkInSold     Int?
+  unsold         Int?
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@id([productId, pickupDate])
   @@index([pickupDate])
@@ -73,8 +131,25 @@ model Reservation {
   phone              String?
   createdAt          DateTime          @default(now()) @db.Timestamptz(3)
   items              ReservationItem[]
+  customerId         String?
+  customer           Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  checkoutPayment    CheckoutPayment?
+  recurringScheduleId String?
+  recurringSchedule  RecurringSchedule? @relation("Occurrences", fields: [recurringScheduleId], references: [id], onDelete: Restrict)
+  recurringOrigin    RecurringSchedule? @relation("Origin")
 
   @@index([pickupDate, status])
+  @@index([customerId, pickupDate])
+  @@unique([recurringScheduleId, pickupDate])
+}
+
+model RecurringSchedule {
+  id                  String          @id @default(cuid())
+  originReservationId String          @unique
+  originReservation   Reservation     @relation("Origin", fields: [originReservationId], references: [id], onDelete: Restrict)
+  status              RecurringStatus @default(ACTIVE)
+  skippedDates        String[]        @default([])
+  occurrences         Reservation[]   @relation("Occurrences")
 }
 
 model ReservationItem {
@@ -83,6 +158,8 @@ model ReservationItem {
   productName   String
   unitPrice     Int
   quantity      Int
+  freeQuantity  Int         @default(0)
+  loyaltyEligible Boolean   @default(false)
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   product       Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
 
@@ -101,6 +178,11 @@ model BakerySettings {
   street        String?
   city          String?
   postalCode    String?
+  recurringEnabled Boolean @default(false)
+  recommendationsEnabled Boolean @default(false)
+  customerAccountsEnabled Boolean @default(false)
+  stripePaymentsEnabled   Boolean @default(false)
+  loyaltyEnabled Boolean @default(false)
 }
 
 model AdminUser {

@@ -17,6 +17,8 @@ const config: NextConfig = {
       { source: "/reservation/:path*", headers: privateHeaders },
       { source: "/admin/:path*", headers: privateHeaders },
       { source: "/checkout", headers: privateHeaders },
+      { source: "/checkout/:path*", headers: privateHeaders },
+      { source: "/account/:path*", headers: privateHeaders },
       { source: "/api/:path*", headers: privateHeaders },
     ];
   },

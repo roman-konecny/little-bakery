@@ -37,12 +37,22 @@ export const errors = {
   cutoff: "Rezervace na tento den už jsou uzavřené.",
   capacity: "Požadované množství už není k dispozici. Upravte prosím počet kusů.",
   capacity_below_reserved: "Limit musí pokrýt už rezervované kusy.",
+  capacity_below_plan: "Kapacita musí pokrýt rezervace i plán pro pult.",
+  closing_pending: "Nejdřív v Rezervacích dokončete výdej nebo označte nevyzvednuté objednávky.",
+  closing_balance: "U každého vyplněného pečiva musí upečené kusy odpovídat součtu vydaných rezervací, prodeje u pultu a zbylých kusů.",
   conflict: "Údaje se mezitím změnily. Zkuste to znovu.",
   status: "Tento krok teď nelze provést.",
   missing: "Záznam nebyl nalezen.",
   rate_limit: "Příliš mnoho pokusů. Zkuste to za chvíli.",
   unauthenticated: "Přihlaste se znovu.",
   unavailable: "Něco se nepodařilo. Zkuste to prosím znovu.",
+  stripe_config: "Nejdřív nastavte testovací klíč Stripe a podpisový klíč webhooku.",
+  stripe_unavailable: "Platba kartou teď není dostupná. Můžete zkusit platbu při vyzvednutí.",
+  stripe_expired: "Čas pro platbu vypršel. Vytvořte novou rezervaci.",
+  stripe_cutoff: "Do uzávěrky už nezbývá dost času na platbu kartou. Zvolte platbu při vyzvednutí.",
+  stripe_amount: "Tuto částku nelze zaplatit kartou. Zvolte platbu při vyzvednutí.",
+  loyalty_reward: "Odměnu teď nelze použít. Zkontrolujte věrnostní kartu nebo pokračujte bez odměny.",
+  loyalty_accounts: "Pro věrnostní karty nejdřív zapněte zákaznické účty.",
 } as const;
 export type ErrorCode = keyof typeof errors;
 
@@ -143,13 +153,16 @@ export function remaining(capacity: number, reserved: number) {
 }
 
 export const statusLabels = {
+  PENDING_PAYMENT: "Čeká na platbu",
   CONFIRMED: "Potvrzeno", READY: "Připraveno", COLLECTED: "Vyzvednuto", CANCELLED: "Zrušeno", NO_SHOW: "Nevyzvednuto",
 } as const;
+export const sourceLabels = { ONLINE: "Online", PHONE: "Telefon", RECURRING: "Opakovaná" } as const;
 export type Status = keyof typeof statusLabels;
-export type Transition = Exclude<Status, "CONFIRMED">;
+export type Transition = Exclude<Status, "CONFIRMED" | "PENDING_PAYMENT">;
 
 export function assertTransition(current: Status, target: Transition, endsAt: Date, now: Date) {
   if (current === target) return;
+  if (current === "PENDING_PAYMENT" && target === "CANCELLED") return;
   if (current === "CONFIRMED" || current === "READY") {
     if (target === "CANCELLED" || (target === "NO_SHOW" && now >= endsAt)) return;
     if (current === "CONFIRMED" && target === "READY") return;

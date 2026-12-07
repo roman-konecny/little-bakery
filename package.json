@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
-    "db:admin": "tsx --env-file-if-exists=.env prisma/admin.ts"
+    "db:admin": "tsx --env-file-if-exists=.env prisma/admin.ts",
+    "payments:refunds": "tsx --env-file-if-exists=.env prisma/refunds.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",
@@ -32,6 +33,7 @@
     "next-auth": "4.24.15",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "stripe": "23.2.0",
     "tailwind-merge": "^3.0.0",
     "zod": "^4.0.0"
   },
@@ -48,5 +50,11 @@
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
     "vitest": "^4.0.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.0",
+      "effect": "3.22.1"
+    }
   }
 }

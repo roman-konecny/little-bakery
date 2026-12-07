@@ -28,6 +28,16 @@ jobs:
       DEMO_ADMIN_PASSWORD: disposable-ci-demo-password
       RUN_DB_TESTS: "true"
       SEO_INDEXABLE: "false"
+      RELEASE_RECURRING: "true"
+      RELEASE_DEMAND_RECOMMENDATIONS: "true"
+      RELEASE_CUSTOMER_ACCOUNTS: "true"
+      DEMO_SOCIAL_LOGIN: "true"
+      RELEASE_LOYALTY_CARDS: "true"
+      RELEASE_STRIPE_PAYMENTS: "true"
+      STRIPE_DEMO_MODE: "true"
+      E2E_STRIPE_WEBHOOK: "true"
+      STRIPE_SECRET_KEY: sk_test_disposable_fixture
+      STRIPE_WEBHOOK_SECRET: whsec_disposable_fixture
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +46,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run db:migrate
       - run: npm run db:seed
       - run: npm run lint

@@ -1,7 +1,7 @@
 import type { ReservationSource, ReservationStatus } from "@prisma/client";
 import { db } from "../src/lib/db";
-import { addDays, cutoffFor, dateInDb, defaultSchedule, localDate, pickupWindows, selectableDates } from "../src/lib/domain";
-import { getSettings, inProduction } from "../src/lib/bakery";
+import { addDays, cutoffFor, dateInDb, defaultSchedule, DomainError, localDate, pickupWindows, selectableDates } from "../src/lib/domain";
+import { consumesCapacity, getSettings, saveClosing, saveWalkInPlan } from "../src/lib/bakery";
 import { hash, hashPassword } from "../src/lib/security";
 import { transaction } from "../src/lib/transaction";
 
@@ -101,10 +101,11 @@ async function seed() {
         const override = await tx.dailyProductCapacity.findUnique({
           where: { productId_pickupDate: { productId: product.id, pickupDate } }, select: { capacity: true },
         });
-        const reserved = await tx.reservationItem.aggregate({ _sum: { quantity: true }, where: {
-          productId: product.id, reservation: { pickupDate, ...inProduction },
-        } });
-        if (!product.active || (reserved._sum.quantity ?? 0) + quantity > (override?.capacity ?? product.dailyCapacity)) return;
+        const [reserved, plan] = await Promise.all([
+          tx.reservationItem.aggregate({ _sum: { quantity: true }, where: { productId: product.id, reservation: { pickupDate, ...consumesCapacity() } } }),
+          tx.dailyProduction.findUnique({ where: { productId_pickupDate: { productId: product.id, pickupDate } }, select: { walkIn: true } }),
+        ]);
+        if (!product.active || (reserved._sum.quantity ?? 0) + (plan?.walkIn ?? 0) + quantity > (override?.capacity ?? product.dailyCapacity)) return;
       }
       await tx.reservation.create({ data: {
         pickupDate, windowStart: window.start, windowEnd: window.end, pickupEndsAt: window.endsAt,
@@ -118,7 +119,38 @@ async function seed() {
       } });
     });
   }
-  console.log("Demo catalog and reservations are ready.");
+  if (date) {
+    for (const [slug, quantity] of [["kvaskovy-chleb", 14], ["rohlik", 30], ["croissant", 8]] as const) {
+      const product = catalog.find(entry => entry.slug === slug);
+      if (!product?.active || await db.dailyProduction.findUnique({
+        where: { productId_pickupDate: { productId: product.id, pickupDate: dateInDb(date) } },
+      })) continue;
+      try {
+        await saveWalkInPlan(date, product.id, quantity);
+      } catch (error) {
+        if (!(error instanceof DomainError) || !["date", "capacity_below_plan"].includes(error.code)) throw error;
+      }
+    }
+
+    const loaf = catalog.find(entry => entry.slug === "kvaskovy-chleb");
+    const sampleDates = Array.from({ length: 10 }, (_, index) => addDays(date, -7 * (index + 1)))
+      .filter(day => day < today && day !== lastPickup && pickupWindows(day, settings).length > 0).slice(0, 4);
+    if (loaf?.active) for (const [index, day] of sampleDates.entries()) {
+      const pickupDate = dateInDb(day);
+      if (await db.dailyProduction.findUnique({ where: { productId_pickupDate: { productId: loaf.id, pickupDate } } })) continue;
+      const collected = await db.reservationItem.aggregate({
+        _sum: { quantity: true }, where: { productId: loaf.id, reservation: { pickupDate, status: "COLLECTED" } },
+      });
+      const walkInSold = [11, 13, 16, 10][index];
+      const unsold = [2, 1, 3, 0][index];
+      try {
+        await saveClosing(day, [{ productId: loaf.id, actualProduced: (collected._sum.quantity ?? 0) + walkInSold + unsold, walkInSold, unsold }]);
+      } catch (error) {
+        if (!(error instanceof DomainError) || !["date", "closing_pending", "closing_balance"].includes(error.code)) throw error;
+      }
+    }
+  }
+  console.log("Demo catalog, reservations, and production scenarios are ready.");
 }
 
 seed().catch(error => { console.error(error instanceof Error ? error.message : "Seed failed."); process.exitCode = 1; })

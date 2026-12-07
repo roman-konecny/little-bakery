@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore, useTransition, type FormEvent, type Rea
 import { ArrowRight, CalendarDays, ChevronDown, Minus, Plus, ShoppingBag, Trash2, Wheat } from "lucide-react";
 import { Button } from "./ui/button";
 import { formatDate, money } from "@/lib/format";
+import { earnsBreadStamp } from "@/lib/loyalty-rules";
 
 type Product = {
   id: string; slug: string; name: string; description: string; category: string;
@@ -106,7 +107,9 @@ function Quantity({ product, quantity, onChange }: { product: Product; quantity:
   </div>;
 }
 
-function CartSummary({ cart, checkout = false, children }: { cart: ReturnType<typeof useCart>; checkout?: boolean; children?: ReactNode }) {
+function CartSummary({ cart, checkout = false, discount = 0, rewardControl, children }: {
+  cart: ReturnType<typeof useCart>; checkout?: boolean; discount?: number; rewardControl?: ReactNode; children?: ReactNode;
+}) {
   return <aside className="cart-panel">
     <div className="cart-heading"><ShoppingBag size={22} strokeWidth={1.6} aria-hidden /><h2>{checkout ? "Souhrn rezervace" : "Váš košík"}</h2><span>{cart.count} ks</span></div>
     {!cart.count ? <div className="cart-empty">
@@ -122,8 +125,10 @@ function CartSummary({ cart, checkout = false, children }: { cart: ReturnType<ty
       </li>)}
     </ul>}
     {cart.adjusted && <p className="notice" role="status">Pro vybraný den jsme upravili množství podle dostupnosti.</p>}
-    <div className="cart-total"><span>Celkem</span><strong>{money(cart.total)}</strong></div>
-    {checkout ? <><p className="cart-footnote">Platba při vyzvednutí.</p>{children}</> : cart.count ?
+    {rewardControl}
+    {discount > 0 && <p className="cart-discount"><span>Chléb zdarma</span><strong>−{money(discount)}</strong></p>}
+    <div className="cart-total"><span>Celkem</span><strong>{money(cart.total - discount)}</strong></div>
+    {checkout ? children : cart.count ?
       <Link className="button cart-checkout" href="/checkout">Pokračovat k rezervaci <ArrowRight size={17} aria-hidden /></Link> :
       <Button className="cart-checkout" disabled>Pokračovat k rezervaci <ArrowRight size={17} aria-hidden /></Button>}
   </aside>;
@@ -191,7 +196,11 @@ export function ProductDetail({ product, products, date, dates }: {
   </div>;
 }
 
-export function CheckoutForm({ products, date, dates, windows }: { products: Product[]; date: string; dates: string[]; windows: { id: string }[] }) {
+export function CheckoutForm({ products, date, dates, windows, customer, cardPayment, hasBreadReward }: {
+  products: Product[]; date: string; dates: string[]; windows: { id: string }[];
+  customer: { name: string; email: string } | null; cardPayment?: { minimum: number; demo: boolean };
+  hasBreadReward: boolean;
+}) {
   const router = useRouter();
   const cart = useCart(products);
   const [changingDate, startDateChange] = useTransition();
@@ -200,6 +209,13 @@ export function CheckoutForm({ products, date, dates, windows }: { products: Pro
   const [requestKey, setRequestKey] = useState("");
   const [frozen, setFrozen] = useState(false);
   const [attemptedBody, setAttemptedBody] = useState("");
+  const [payByCard, setPayByCard] = useState(false);
+  const [rewardChoice, setRewardChoice] = useState("");
+  const rewardChoices = hasBreadReward ? cart.lines.filter(earnsBreadStamp) : [];
+  const reward = rewardChoices.find(line => line.id === rewardChoice);
+  const due = cart.total - (reward?.price ?? 0);
+  const offersCard = !!cardPayment && due >= cardPayment.minimum;
+  const stripe = offersCard && payByCard;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting || changingDate) return;
@@ -208,6 +224,8 @@ export function CheckoutForm({ products, date, dates, windows }: { products: Pro
     setRequestKey(key);
     const body = attemptedBody || JSON.stringify({
       key, date, window: values.get("window"), name: values.get("name"), email: values.get("email"), phone: values.get("phone"),
+      ...(stripe ? { paymentMethod: "STRIPE" } : {}),
+      ...(reward ? { rewardProductId: reward.id } : {}),
       items: cart.lines.map(({ id, quantity }) => ({ productId: id, quantity })),
     });
     setAttemptedBody(body);
@@ -218,7 +236,13 @@ export function CheckoutForm({ products, date, dates, windows }: { products: Pro
       const result = await response.json();
       if (response.ok) {
         saveCart({});
-        router.replace("/reservation/" + result.token);
+        if (result.paymentUrl) window.location.assign(result.paymentUrl);
+        else router.replace("/reservation/" + result.token);
+        return;
+      }
+      if (result.paymentToken) {
+        saveCart({});
+        router.replace("/reservation/" + result.paymentToken + "?payment=unavailable");
         return;
       }
       setError(result.error + (result.requestId ? " Kód podpory: " + result.requestId : ""));
@@ -257,15 +281,27 @@ export function CheckoutForm({ products, date, dates, windows }: { products: Pro
       </fieldset>
       <fieldset className="field-grid" disabled={frozen || submitting}>
         <legend>Kontaktní údaje</legend>
-        <label>Jméno a příjmení<input name="name" autoComplete="name" minLength={2} maxLength={100} required /></label>
-        <label>E-mail<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+        <label>Jméno a příjmení<input name="name" autoComplete="name" minLength={2} maxLength={100} defaultValue={customer?.name} required /></label>
+        <label>E-mail<input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={customer?.email} readOnly={!!customer} required /></label>
         <label>Telefon <span className="optional">(nepovinné)</span><input name="phone" type="tel" autoComplete="tel" maxLength={32} /></label>
       </fieldset>
     </div>
-    <CartSummary cart={cart} checkout>
+    <CartSummary cart={cart} checkout discount={reward?.price} rewardControl={rewardChoices.length > 0 && <label className="cart-reward">
+      Věrnostní odměna
+      <select value={reward?.id ?? ""} onChange={event => setRewardChoice(event.target.value)} disabled={frozen || submitting || changingDate}>
+        <option value="">Bez odměny</option>
+        {rewardChoices.map(line => <option value={line.id} key={line.id}>{line.name} zdarma</option>)}
+      </select>
+    </label>}>
+      {offersCard ? <fieldset className="field-grid checkout-payment" disabled={frozen || submitting}>
+        <legend>Platba</legend>
+        <label className="check"><input type="radio" name="payment" checked={!stripe} onChange={() => setPayByCard(false)} /> Při vyzvednutí</label>
+        <label className="check"><input type="radio" name="payment" checked={stripe} onChange={() => setPayByCard(true)} />
+          {cardPayment?.demo ? "Kartou nanečisto (demo)" : "Kartou přes Stripe (test)"}</label>
+      </fieldset> : <p className="cart-footnote">{reward && due === 0 ? "Bez platby." : "Platba při vyzvednutí."}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       <Button type="submit" disabled={submitting || changingDate || (!frozen && (!cart.count || !windows.length))}>
-        {submitting ? "Odesíláme…" : frozen ? "Zkusit odeslat znovu" : "Potvrdit rezervaci"} <ArrowRight size={17} aria-hidden />
+        {submitting ? "Odesíláme…" : frozen ? "Zkusit odeslat znovu" : stripe ? "Přejít k platbě" : "Potvrdit rezervaci"} <ArrowRight size={17} aria-hidden />
       </Button>
     </CartSummary>
   </form>;

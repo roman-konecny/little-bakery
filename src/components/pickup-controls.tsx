@@ -1,16 +1,18 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { ArrowRight, Check, ChevronRight, CircleCheck, Ellipsis, Minus, Phone, Plus, Wallet, X } from "lucide-react";
 import { bulkReady, phoneOrder, updateStatus, type PickupResult } from "@/app/admin/actions";
 import { money, reservationCount } from "@/lib/format";
-import type { Status } from "@/lib/domain";
+import { sourceLabels, type Status } from "@/lib/domain";
+import { itemTotal } from "@/lib/order-totals";
 import { Button } from "./ui/button";
 
 type Order = {
-  id: string; name: string; reference: string; source: "ONLINE" | "PHONE"; email: string | null; phone: string | null;
+  id: string; name: string; reference: string; source: keyof typeof sourceLabels; email: string | null; phone: string | null;
   status: Status; paymentStatus: "PAID" | "UNPAID"; window: string; total: number; late: boolean; ended: boolean;
-  items: { productId: string; productName: string; unitPrice: number; quantity: number }[];
+  items: { productId: string; productName: string; unitPrice: number; quantity: number; freeQuantity: number }[];
 };
 
 function Feedback({ state }: { state: PickupResult }) {
@@ -62,7 +64,7 @@ export function PickupNext({ order }: { order: Order }) {
     <form className="ops-dialog-form" action={action}>
       <ActionFields id={order.id} target={collect ? "COLLECTED" : "PAID"} />
       <div className="ops-dialog-order"><strong>{order.name}</strong><span>{order.reference} · {order.window}</span></div>
-      <div className="ops-amount"><span>{received ? "Již zaplaceno" : "Částka k úhradě"}</span><strong>{money(order.total)}</strong></div>
+      <div className="ops-amount"><span>{order.total === 0 ? "Bez platby" : received ? "Již zaplaceno" : "Částka k úhradě"}</span><strong>{money(order.total)}</strong></div>
       <Feedback state={state} />
       <div className="ops-dialog-actions">
         {collect && !received && order.total > 0 ? <>
@@ -76,21 +78,22 @@ export function PickupNext({ order }: { order: Order }) {
   </Dialog>;
 }
 
-export function PickupDetails({ order }: { order: Order }) {
+export function PickupDetails({ order, allowRecurring }: { order: Order; allowRecurring: boolean }) {
   const [state, action, pending] = useActionState(updateStatus, {});
   const active = order.status === "CONFIRMED" || order.status === "READY";
   return <Dialog trigger={<Ellipsis size={20} aria-hidden />} triggerClass="ops-icon-button ops-more"
     triggerLabel={"Detail rezervace – " + order.name} title={order.name} done={state}>
     <div className="ops-dialog-form">
-      <div className="ops-dialog-order"><strong>{order.window}</strong><span>{order.reference} · {order.source === "PHONE" ? "Telefon" : "Online"}</span></div>
+      <div className="ops-dialog-order"><strong>{order.window}</strong><span>{order.reference} · {sourceLabels[order.source]}</span></div>
       {(order.email || order.phone) && <div className="ops-contacts">
         {order.phone && <a href={"tel:" + order.phone}>{order.phone}</a>}
         {order.email && <a href={"mailto:" + order.email}>{order.email}</a>}
       </div>}
       <ul className="ops-detail-items">{order.items.map(item => <li key={item.productId}>
-        <span><b>{item.quantity}×</b> {item.productName}</span><span>{money(item.quantity * item.unitPrice)}</span>
+        <span><b>{item.quantity}×</b> {item.productName}{item.freeQuantity > 0 && " · 1 ks zdarma"}</span><span>{money(itemTotal(item))}</span>
       </li>)}</ul>
       <div className="ops-detail-total"><span>{order.paymentStatus === "PAID" ? "Zaplaceno" : "Celkem"}</span><strong>{money(order.total)}</strong></div>
+      {allowRecurring && <Link className="ops-button quiet" href={"/admin/reservations/recurring?origin=" + order.id}>Založit týdenní odběr</Link>}
       {active && <details className="ops-exceptions">
         <summary>Další akce <ChevronRight size={16} aria-hidden /></summary>
         <p>{order.late ? "Po uzávěrce zrušená rezervace zůstane v plánu výroby." : "Zrušením se množství uvolní pro další rezervace."}</p>

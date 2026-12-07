@@ -5,24 +5,27 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { changeStatus, createReservation, fullSettingsSchema, markWindowReady, productSchema, recordPickupPayment, saveDailyCapacity, saveProduct, saveSettings } from "@/lib/bakery";
+import { changeStatus, createReservation, fullSettingsSchema, markWindowReady, productSchema, recordPickupPayment, saveClosing, saveDailyCapacity, saveProduct, saveSettings, saveWalkInPlan } from "@/lib/bakery";
+import { capabilities, setCapability } from "@/lib/capabilities";
 import { dateSchema, DomainError, errors, openingDaySchema, windowSchema } from "@/lib/domain";
 import { operation, requestId } from "@/lib/observability";
+import { fillRecurring, recurringIdSchema, setRecurringStatus, skipRecurringDate, startRecurring } from "@/lib/recurring";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 const dateFrom = (form: FormData) => dateSchema.safeParse(text(form, "date")).data;
 const int = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(0).max(5000));
 
-async function action(name: string, pathname: string, work: () => Promise<unknown>) {
+async function action(name: string, pathname: string, work: () => Promise<void | Record<string, string>>) {
   const id = requestId((await headers()).get("x-request-id"));
   const target = new URL(pathname, "https://little-bakery.invalid");
   try {
-    await operation(id, name, async () => {
+    const result = await operation(id, name, async () => {
       await requireAdmin();
-      await work();
+      return work();
     });
     revalidatePath(target.pathname);
     target.searchParams.set("success", "1");
+    if (result) for (const [key, value] of Object.entries(result)) target.searchParams.set(key, value);
   } catch (error) {
     if (error instanceof DomainError && error.code === "unauthenticated") redirect("/admin/login");
     target.searchParams.set("error", error instanceof DomainError ? error.code : "unavailable");
@@ -33,7 +36,7 @@ async function action(name: string, pathname: string, work: () => Promise<unknow
 
 export type PickupResult = { message?: string; ok?: boolean };
 
-async function pickupAction(name: string, work: () => Promise<string>): Promise<PickupResult> {
+async function adminMutation(name: string, work: () => Promise<string>): Promise<PickupResult> {
   const id = requestId((await headers()).get("x-request-id"));
   try {
     const message = await operation(id, name, async () => {
@@ -51,7 +54,7 @@ async function pickupAction(name: string, work: () => Promise<string>): Promise<
 }
 
 export async function phoneOrder(_: PickupResult, form: FormData) {
-  return pickupAction("reservation.phone_submit", async () => {
+  return adminMutation("reservation.phone_submit", async () => {
     const items = [...form.entries()].filter(([key, value]) => key.startsWith("qty:") && value !== "" && value !== "0")
       .map(([key, value]) => ({ productId: key.slice(4), quantity: int.safeParse(value).data }));
     await createReservation({
@@ -63,7 +66,7 @@ export async function phoneOrder(_: PickupResult, form: FormData) {
 }
 
 export async function updateStatus(_: PickupResult, form: FormData) {
-  return pickupAction("reservation.status_update", async () => {
+  return adminMutation("reservation.status_update", async () => {
     const target = z.enum(["READY", "COLLECTED", "CANCELLED", "NO_SHOW", "PAID"]).safeParse(form.get("target"));
     if (!target.success) throw new DomainError("validation");
     if (target.data === "PAID") {
@@ -79,7 +82,7 @@ export async function updateStatus(_: PickupResult, form: FormData) {
 }
 
 export async function bulkReady(_: PickupResult, form: FormData) {
-  return pickupAction("reservation.bulk_ready", async () => {
+  return adminMutation("reservation.bulk_ready", async () => {
     const date = dateFrom(form);
     const window = windowSchema.safeParse({ start: text(form, "start"), end: text(form, "end") });
     if (!date || !window.success) throw new DomainError("validation");
@@ -100,6 +103,81 @@ export async function updateDailyCapacity(form: FormData) {
     revalidatePath("/");
     revalidatePath("/checkout");
     revalidatePath("/pecivo/[slug]", "page");
+  });
+}
+
+export async function updateWalkInPlan(form: FormData) {
+  const date = dateFrom(form);
+  return action("production.walk_in_updated", date ? "/admin?date=" + date + "&walkIn=1" : "/admin", async () => {
+    const quantity = int.safeParse(text(form, "quantity")).data;
+    if (!date || quantity === undefined) throw new DomainError("validation");
+    await saveWalkInPlan(date, text(form, "productId"), quantity);
+    revalidatePath("/admin/reservations");
+    revalidatePath("/");
+    revalidatePath("/checkout");
+    revalidatePath("/pecivo/[slug]", "page");
+  });
+}
+
+export async function updateClosing(_: PickupResult, form: FormData) {
+  const date = dateFrom(form);
+  return adminMutation("production.close_submit", async () => {
+    if (!date) throw new DomainError("validation");
+    const rows = form.getAll("productId").map(String).flatMap(productId => {
+      const values = ["actualProduced", "walkInSold", "unsold"] as const;
+      const raw = values.map(field => text(form, field + ":" + productId));
+      if (raw.every(value => value === "")) return [];
+      return [{ productId, ...Object.fromEntries(values.map((field, index) => [field, int.safeParse(raw[index]).data])) }];
+    });
+    await saveClosing(date, rows);
+    return "Uzávěrka byla uložena.";
+  });
+}
+
+export async function updateCapability(form: FormData) {
+  return action("settings.capability_updated", "/admin/settings", async () => {
+    const capability = z.enum(capabilities).safeParse(form.get("capability"));
+    if (!capability.success) throw new DomainError("validation");
+    await setCapability(capability.data, form.get("enabled") === "on");
+    revalidatePath("/admin");
+    revalidatePath("/admin/reservations");
+    revalidatePath("/", "layout");
+  });
+}
+
+export async function updateRecurring(form: FormData) {
+  return action("recurring.submit", "/admin/reservations/recurring", async () => {
+    const id = recurringIdSchema.safeParse(form.get("id"));
+    const mode = z.enum(["create", "pause", "resume", "cancel", "skip", "fill"]).safeParse(form.get("mode"));
+    if (!id.success || !mode.success) throw new DomainError("validation");
+    switch (mode.data) {
+      case "create":
+        if (form.get("consent") !== "on") throw new DomainError("validation");
+        await startRecurring(id.data);
+        break;
+      case "pause":
+        await setRecurringStatus(id.data, "PAUSED");
+        break;
+      case "resume":
+        await setRecurringStatus(id.data, "ACTIVE");
+        break;
+      case "cancel":
+        await setRecurringStatus(id.data, "CANCELLED");
+        break;
+      case "skip":
+        await skipRecurringDate(id.data, text(form, "occurrence"));
+        break;
+      case "fill": {
+        const result = await fillRecurring(id.data);
+        revalidatePath("/admin");
+        revalidatePath("/admin/reservations");
+        revalidatePath("/");
+        revalidatePath("/checkout");
+        revalidatePath("/pecivo/[slug]", "page");
+        return { created: String(result.count), blocked: result.conflicts.join(",") };
+      }
+    }
+    revalidatePath("/admin/reservations");
   });
 }
 

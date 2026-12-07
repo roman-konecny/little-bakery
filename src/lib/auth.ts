@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 import { db } from "./db";
+import { getCapabilities } from "./capabilities";
+import { demoCustomer, demoLoginEnabled } from "./demo-login";
+import { demoCredentialsId, demoProviders } from "./demo-providers";
 import { DomainError } from "./domain";
 import { operation, requestId } from "./observability";
 import { clientKey, limit } from "./rate-limit";
@@ -14,6 +17,17 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   pages: { signIn: "/admin/login", error: "/admin/login" },
   logger: { error() {}, warn() {}, debug() {} },
+  callbacks: {
+    jwt({ token, account, user }) {
+      if (user && account) token.actor = account.provider === "credentials" ? "admin" : "customer";
+      return token;
+    },
+    session({ session, token }) {
+      session.actor = token.actor;
+      session.subject = token.sub;
+      return session;
+    },
+  },
   providers: [Credentials({
     name: "Little bakery",
     credentials: { email: { type: "email" }, password: { type: "password" } },
@@ -35,13 +49,69 @@ export const authOptions: NextAuthOptions = {
         return null;
       }
     },
-  })],
+  }), { ...Credentials({
+    id: "customer",
+    name: "Zákaznický účet",
+    credentials: { email: { type: "email" }, password: { type: "password" } },
+    async authorize(credentials, request) {
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(request.headers ?? {})) {
+        if (typeof value === "string") headers.set(key, value);
+      }
+      try {
+        return await operation(requestId(headers.get("x-request-id")), "auth.customer_login", async () => {
+          if (!(await getCapabilities()).accounts) throw new DomainError("missing");
+          await limit("customer.login", clientKey(headers), 20, 300);
+          const input = z.object({ email: z.email().max(254), password: z.string().min(1).max(128) }).safeParse(credentials);
+          if (!input.success) throw new DomainError("validation");
+          await limit("customer.login_email", input.data.email.toLowerCase(), 10, 300);
+          const customer = await db.customer.findUnique({ where: { email: input.data.email.toLowerCase() } });
+          if (!checkPassword(input.data.password, customer?.passwordHash ?? undefined) || !customer?.passwordHash) {
+            throw new DomainError("unauthenticated");
+          }
+          return { id: customer.id, name: customer.name, email: customer.email };
+        });
+      } catch {
+        return null;
+      }
+    },
+  }), id: "customer" }, { ...Credentials({
+    id: demoCredentialsId,
+    name: "Ukázkové přihlášení",
+    credentials: { provider: { type: "text" } },
+    async authorize(credentials, request) {
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(request.headers ?? {})) {
+        if (typeof value === "string") headers.set(key, value);
+      }
+      try {
+        return await operation(requestId(headers.get("x-request-id")), "auth.demo_login", async () => {
+          if (!demoLoginEnabled() || !(await getCapabilities()).accounts) throw new DomainError("missing");
+          await limit("customer.demo_login", clientKey(headers), 20, 300);
+          const provider = z.enum(demoProviders).safeParse(credentials?.provider);
+          if (!provider.success) throw new DomainError("validation");
+          return demoCustomer(provider.data);
+        });
+      } catch {
+        return null;
+      }
+    },
+  }), id: demoCredentialsId }],
 };
 
 export const activeAdmin = cache(async function () {
   const session = await getServerSession(authOptions);
-  return session?.user?.email ? db.adminUser.findFirst({
-    where: { email: session.user.email, active: true }, select: { id: true },
+  return session?.subject && session.actor !== "customer" ? db.adminUser.findFirst({
+    where: { id: session.subject, active: true }, select: { id: true },
+  }) : null;
+});
+
+export const activeCustomer = cache(async function () {
+  if (!(await getCapabilities()).accounts) return null;
+  const session = await getServerSession(authOptions);
+  return session?.actor === "customer" && session.subject ? db.customer.findFirst({
+    where: { id: session.subject, ...(!demoLoginEnabled() ? { demoIdentity: null } : {}) },
+    select: { id: true, name: true, email: true },
   }) : null;
 });
 
