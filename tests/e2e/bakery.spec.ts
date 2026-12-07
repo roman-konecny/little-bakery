@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import Stripe from "stripe";
+import { demoAdminCredentials, publishedDemoCustomer } from "../../src/lib/demo-credentials";
 import { addDays } from "../../src/lib/domain";
 import { money } from "../../src/lib/format";
 import { hashPassword } from "../../src/lib/security";
@@ -550,6 +551,40 @@ test("customer account owns only bookings made while signed in and has no admin 
     await db.customer.deleteMany({ where: { name } });
     await db.product.delete({ where: { id: product.id } });
     await db.bakerySettings.update({ where: { id: 1 }, data: { customerAccountsEnabled: settings.customerAccountsEnabled } });
+    await db.$disconnect();
+  }
+});
+
+test("the mobile demo footer offers the seeded customer login when accounts are enabled", async ({ page }) => {
+  const demo = demoAdminCredentials();
+  test.skip(!demo || process.env.RELEASE_CUSTOMER_ACCOUNTS !== "true", "The published demo and accounts release are required.");
+  const db = new PrismaClient();
+  const { customerAccountsEnabled } = await db.bakerySettings.findUniqueOrThrow({ where: { id: 1 } });
+  try {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await db.bakerySettings.update({ where: { id: 1 }, data: { customerAccountsEnabled: false } });
+    await page.goto("/");
+    const footer = page.getByRole("contentinfo");
+    const tip = footer.getByText("Ukázkové přihlášení", { exact: true });
+    await tip.click();
+    await expect(footer.getByText(demo!.email)).toBeVisible();
+    await expect(footer.getByText(publishedDemoCustomer.email)).toHaveCount(0);
+
+    await db.bakerySettings.update({ where: { id: 1 }, data: { customerAccountsEnabled: true } });
+    await page.reload();
+    await tip.click();
+    await expect(footer.getByText(publishedDemoCustomer.email)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await footer.getByRole("link", { name: "Zákaznický účet" }).click();
+    await page.getByLabel("E-mail").fill(publishedDemoCustomer.email);
+    await page.getByLabel("Heslo").fill(publishedDemoCustomer.password);
+    await page.getByRole("button", { name: "Přihlásit se" }).click();
+    await expect(page.getByText(publishedDemoCustomer.name, { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Odhlásit se" })).toBeVisible();
+    await page.goto("/admin");
+    await expect(page).toHaveURL("/admin/login");
+  } finally {
+    await db.bakerySettings.update({ where: { id: 1 }, data: { customerAccountsEnabled } });
     await db.$disconnect();
   }
 });

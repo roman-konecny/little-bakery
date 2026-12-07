@@ -40,12 +40,6 @@ mark { background: transparent; }
 .public-main { padding-top: 49px; padding-bottom: 52px; min-height: 64vh; }
 .store-intro { display: flex; align-items: end; justify-content: space-between; gap: 22px; margin-bottom: 27px; }
 .store-intro p { margin-top: 12px; color: var(--muted); font-size: 17px; }
-.demo-tip { width: fit-content; max-width: 100%; margin-bottom: 24px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 14px; }
-.demo-tip summary { color: var(--primary); font-weight: 650; }
-.demo-tip dl { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 8px; }
-.demo-tip dt { font-size: 12px; }
-.demo-tip dd { margin: 0; color: var(--foreground); overflow-wrap: anywhere; }
-.demo-tip .back-link { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .date-picker { min-height: 56px; max-width: 100%; padding: 10px 13px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--primary); background: var(--surface); }
 .date-picker label { font-size: 13px; color: var(--muted); font-weight: 650; }
 .date-picker strong { font-size: 13px; }
@@ -111,9 +105,17 @@ mark { background: transparent; }
 .pickup-info p { display: flex; gap: 9px; align-items: start; color: var(--muted); }
 .pickup-info svg { flex: none; margin-top: 2px; color: var(--primary); }
 .site-footer { background: var(--surface); border-top: 1px solid var(--border); }
-.site-footer > div { display: flex; justify-content: space-between; align-items: center; min-height: 68px; gap: 20px; }
-.site-footer span { font-family: var(--font-display); font-weight: 620; font-size: 20px; }
-.site-footer div > div { display: flex; gap: 18px; color: var(--muted); font-size: 13px; }
+.footer-main { display: flex; justify-content: space-between; align-items: center; min-height: 68px; gap: 20px; }
+.footer-brand { font-family: var(--font-display); font-weight: 620; font-size: 20px; }
+.footer-links { display: flex; gap: 18px; color: var(--muted); font-size: 13px; }
+.demo-tip { padding: 0 0 14px; color: var(--muted); font-size: 13px; }
+.demo-tip summary { width: fit-content; color: var(--muted); font-weight: 600; }
+.demo-tip-logins { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 16px 24px; max-width: 34rem; margin-top: 12px; }
+.demo-tip h2 { color: var(--primary); font: inherit; font-weight: 650; }
+.demo-tip h2 a { text-decoration: underline; text-underline-offset: 3px; }
+.demo-tip dl { display: grid; gap: 5px; margin: 7px 0 0; }
+.demo-tip dt { font-size: 12px; }
+.demo-tip dd { margin: 0; color: var(--foreground); overflow-wrap: anywhere; }
 .back-link { color: var(--primary); font-weight: 650; display: inline-flex; align-items: center; gap: 7px; margin-bottom: 21px; }
 .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px; align-items: start; }
 .detail-grid .product-photo { border-radius: 15px; }
@@ -242,8 +244,8 @@ input[type=checkbox] { accent-color: var(--primary); }
 @media (max-width: 360px) {
   .nav-cart > span { display: none; }
   .nav-cart { min-height: 44px; }
-  .site-footer > div { flex-wrap: wrap; gap: 6px 16px; padding-block: 10px; }
-  .site-footer div > div { flex-wrap: wrap; gap: 6px 14px; }
+  .footer-main { flex-wrap: wrap; gap: 6px 16px; padding-block: 10px; }
+  .footer-links { flex-wrap: wrap; gap: 6px 14px; }
 }
 @media print {
   @page { margin: 13mm; }

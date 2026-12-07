@@ -8,7 +8,7 @@ import { activeCustomer } from "@/lib/auth";
 import { changeStatus } from "@/lib/bakery";
 import { getCapabilities } from "@/lib/capabilities";
 import { db } from "@/lib/db";
-import { demoEmailSuffix } from "@/lib/demo-login";
+import { demoEmailSuffix } from "@/lib/demo-credentials";
 import { DomainError, errors } from "@/lib/domain";
 import { operation, requestId } from "@/lib/observability";
 import { clientKey, limit } from "@/lib/rate-limit";

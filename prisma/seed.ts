@@ -1,5 +1,6 @@
 import type { ReservationSource, ReservationStatus } from "@prisma/client";
 import { db } from "../src/lib/db";
+import { demoAdminCredentials, publishedDemoCustomer } from "../src/lib/demo-credentials";
 import { addDays, cutoffFor, dateInDb, defaultSchedule, DomainError, localDate, pickupWindows, selectableDates } from "../src/lib/domain";
 import { consumesCapacity, getSettings, saveClosing, saveWalkInPlan } from "../src/lib/bakery";
 import { hash, hashPassword } from "../src/lib/security";
@@ -57,6 +58,10 @@ async function seed() {
   const password = process.env.DEMO_ADMIN_PASSWORD;
   if (!email || !password || password.length < 12) throw new Error("Set demo admin email and a password of at least 12 characters.");
   await db.adminUser.upsert({ where: { email }, update: {}, create: { email, passwordHash: hashPassword(password) } });
+  if (demoAdminCredentials()) {
+    const { email, name, password } = publishedDemoCustomer;
+    await db.customer.upsert({ where: { email }, update: {}, create: { email, name, passwordHash: hashPassword(password) } });
+  }
   const { week, ...defaults } = defaultSchedule;
   await db.bakerySettings.upsert({
     where: { id: 1 }, update: {},

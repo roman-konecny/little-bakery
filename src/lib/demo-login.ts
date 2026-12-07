@@ -1,12 +1,12 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
+import { demoEmailSuffix } from "./demo-credentials";
 import { demoProviderLabels, type DemoProvider } from "./demo-providers";
 import { siteUrl } from "./seo";
 import { hash, sign } from "./security";
 
 const demoBrowserCookie = "bakery-demo-browser";
-export const demoEmailSuffix = "@demo.littlebakery.example";
 
 export function demoLoginEnabled() {
   return process.env.DEMO_SOCIAL_LOGIN === "true" && process.env.DEMO_SEED === "true" &&

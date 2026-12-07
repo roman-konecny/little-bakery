@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { homepageDemoCredentials } from "../../src/lib/demo-admin";
+import { demoAdminCredentials } from "../../src/lib/demo-credentials";
 
 const email = "demo@littlebakery.example";
 const password = "local-bakery-demo-2026";
@@ -13,10 +13,10 @@ function configureDemo() {
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe("homepage demo credentials", () => {
+describe("published demo credentials", () => {
   it("shows the published pair on the unindexed demo", () => {
     configureDemo();
-    expect(homepageDemoCredentials()).toEqual({ email, password });
+    expect(demoAdminCredentials()).toEqual({ email, password });
   });
 
   it.each([
@@ -27,6 +27,6 @@ describe("homepage demo credentials", () => {
   ])("hides the tip when %s is %s", (key, value) => {
     configureDemo();
     vi.stubEnv(key, value);
-    expect(homepageDemoCredentials()).toBeNull();
+    expect(demoAdminCredentials()).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { brandName } from "./brand";
 import { db } from "./db";
 import { getCapabilities } from "./capabilities";
+import { demoAdminCredentials, publishedDemoCustomer } from "./demo-credentials";
 import { demoCustomer, demoLoginEnabled } from "./demo-login";
 import { demoCredentialsId, demoProviders } from "./demo-providers";
 import { DomainError } from "./domain";
@@ -65,8 +66,10 @@ export const authOptions: NextAuthOptions = {
           await limit("customer.login", clientKey(headers), 20, 300);
           const input = z.object({ email: z.email().max(254), password: z.string().min(1).max(128) }).safeParse(credentials);
           if (!input.success) throw new DomainError("validation");
-          await limit("customer.login_email", input.data.email.toLowerCase(), 10, 300);
-          const customer = await db.customer.findUnique({ where: { email: input.data.email.toLowerCase() } });
+          const email = input.data.email.toLowerCase();
+          await limit("customer.login_email", email, 10, 300);
+          if (email === publishedDemoCustomer.email && !demoAdminCredentials()) throw new DomainError("unauthenticated");
+          const customer = await db.customer.findUnique({ where: { email } });
           if (!checkPassword(input.data.password, customer?.passwordHash ?? undefined) || !customer?.passwordHash) {
             throw new DomainError("unauthenticated");
           }
@@ -111,7 +114,11 @@ export const activeCustomer = cache(async function () {
   if (!(await getCapabilities()).accounts) return null;
   const session = await getServerSession(authOptions);
   return session?.actor === "customer" && session.subject ? db.customer.findFirst({
-    where: { id: session.subject, ...(!demoLoginEnabled() ? { demoIdentity: null } : {}) },
+    where: {
+      id: session.subject,
+      ...(!demoLoginEnabled() ? { demoIdentity: null } : {}),
+      ...(!demoAdminCredentials() ? { email: { not: publishedDemoCustomer.email } } : {}),
+    },
     select: { id: true, name: true, email: true },
   }) : null;
 });
