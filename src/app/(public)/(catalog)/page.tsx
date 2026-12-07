@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Clock3, MapPin } from "lucide-react";
 import { DatePicker, Storefront } from "@/components/storefront";
 import { catalog, getSettings } from "@/lib/bakery";
 import { brandName } from "@/lib/brand";
+import { homepageDemoCredentials } from "@/lib/demo-admin";
 import { dateSchema, localDate, selectableDates, WEEKDAYS, windowId } from "@/lib/domain";
 import { indexable, publicMetadata, serializeJsonLd, siteUrl } from "@/lib/seo";
 
@@ -14,6 +16,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const dates = selectableDates(settings);
   const date = dateSchema.safeParse(query.date).data ?? dates[0] ?? localDate();
   const products = await catalog(date);
+  const demo = homepageDemoCredentials();
   const { week, cutoffTime, street, city, postalCode, phone, email } = settings;
   const hours = Map.groupBy(week, day => day.windows.map(windowId).join(", "));
   const hasAddress = Boolean(street && city && postalCode);
@@ -35,6 +38,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       </div>
       <DatePicker date={date} dates={dates} />
     </div>
+    {demo && <details className="demo-tip">
+      <summary>Tip pro demo · Přihlášení do správy</summary>
+      <dl>
+        <div><dt>E-mail</dt><dd><code>{demo.email}</code></dd></div>
+        <div><dt>Heslo</dt><dd><code>{demo.password}</code></dd></div>
+      </dl>
+      <Link href="/admin/login" className="back-link">Otevřít přihlášení do správy</Link>
+    </details>}
     {!dates.includes(date) && dates.length > 0 && <p className="notice" role="status">Na tento den jsou rezervace uzavřené. Vyberte jiný den.</p>}
     <Storefront products={products} date={date} />
     <section className="pickup-info" id="vyzvednuti">

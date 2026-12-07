@@ -8,6 +8,8 @@ Open [the local catalog](http://127.0.0.1:3000). Use an isolated demo database a
 | Email | `demo@littlebakery.example` |
 | Password | `local-bakery-demo-2026` |
 
+Open **Tip pro demo · Přihlášení do správy** on the homepage for the published credentials and a sign-in link. The tip appears on an unindexed demo configured with the exact credentials above.
+
 ## Five minutes
 
 Use the [QA stories](QA_STORIES.md) for expected results and interviewer follow-ups. The [infrastructure guide](INFRA.md) covers local setup and a hosted demo.
