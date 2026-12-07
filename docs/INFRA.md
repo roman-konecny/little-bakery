@@ -1,6 +1,6 @@
 # Infrastructure and deployment
 
-Little bakery runs as one Next.js Node service and one PostgreSQL database. The web service handles the storefront, admin, sign-ins, and Stripe webhooks. PostgreSQL holds the production plan, reservations, payment holds, and loyalty state. The simulated checkout runs entirely inside the web service.
+Malé pekařství runs as one Next.js Node service and one PostgreSQL database. The web service handles the storefront, admin, sign-ins, and Stripe webhooks. PostgreSQL holds the production plan, reservations, payment holds, and loyalty state. The simulated checkout runs entirely inside the web service.
 
 ## Local interview demo
 

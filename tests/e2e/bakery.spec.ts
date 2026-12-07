@@ -287,7 +287,7 @@ test("serves crawlable catalog content, demo robots rules and safe correlation h
 
   const detail = await request.get("/pecivo/kvaskovy-chleb?date=2000-01-01");
   const detailHtml = await detail.text();
-  expect(detailHtml).toContain("<title>Kváskový chléb | Little bakery</title>");
+  expect(detailHtml).toContain("<title>Kváskový chléb | Malé pekařství</title>");
   expect(detailHtml).toContain('/pecivo/kvaskovy-chleb"');
   expect(detailHtml).toContain("Kulatý kváskový bochník");
   expect((await request.get("/pecivo/retired-fixture")).status()).toBe(404);

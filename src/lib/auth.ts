@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
+import { brandName } from "./brand";
 import { db } from "./db";
 import { getCapabilities } from "./capabilities";
 import { demoCustomer, demoLoginEnabled } from "./demo-login";
@@ -29,7 +30,7 @@ export const authOptions: NextAuthOptions = {
     },
   },
   providers: [Credentials({
-    name: "Little bakery",
+    name: brandName,
     credentials: { email: { type: "email" }, password: { type: "password" } },
     async authorize(credentials, request) {
       const headers = new Headers();

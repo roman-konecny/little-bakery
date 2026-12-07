@@ -1,4 +1,4 @@
-# Little bakery — product and engineering brief
+# Malé pekařství — product and engineering brief
 
 ## Mission
 Build a deployed, reliable MVP for a fictional small Czech artisan bakery. Customers currently reserve bread by phone; managing reservations and calculating production takes too much time. Make the production plan the primary admin experience. Secondary goal: turn occasional customers into regular customers. This is a hiring assignment: prioritize judgment, usability and correctness over feature count.
@@ -6,7 +6,7 @@ Build a deployed, reliable MVP for a fictional small Czech artisan bakery. Custo
 ## Agent instructions
 - Inspect the repository first; preserve working conventions. If empty, follow the stack below.
 - Implement the P0 vertical slice before P1. Do not silently expand scope. Record material assumptions and trade-offs in `DECISIONS.md`.
-- Keep UI Czech, source code and technical documentation English. Brand: **Little bakery**. CZK, Europe/Prague.
+- Keep UI Czech, source code and technical documentation English. Use **Malé pekařství** as the brand. Use CZK and the Europe/Prague time zone.
 - Run lint, typecheck, tests and build before declaring completion. Do not claim deployment, delivery of notifications or telemetry export unless verified.
 - Keep business rules in testable domain functions, not React components. Prefer straightforward code over generic frameworks and speculative abstractions.
 

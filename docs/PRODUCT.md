@@ -1,4 +1,4 @@
-# Little bakery product brief
+# Malé pekařství product brief
 
 ## Customer problem and objectives
 

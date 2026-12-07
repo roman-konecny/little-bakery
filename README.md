@@ -1,6 +1,6 @@
-# Little bakery
+# Malé pekařství
 
-Little bakery helps a fictional Czech artisan bakery take reservations online and over the phone. Both channels feed a daily production plan that also budgets bread for walk-in customers. Staff can see what to bake, print the plan, track pickup and payment, and record actual counts once at closing. Customers choose a pickup window and get a private link to check or cancel their reservation.
+Malé pekařství helps a fictional Czech artisan bakery take reservations online and over the phone. Both channels feed a daily production plan that also budgets bread for walk-in customers. Staff can see what to bake, print the plan, track pickup and payment, and record actual counts once at closing. Customers choose a pickup window and get a private link to check or cancel their reservation.
 
 ## Run locally
 

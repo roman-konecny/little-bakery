@@ -6,6 +6,7 @@ import { signIn, signOut } from "next-auth/react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, ClipboardList, LogOut, Printer, Settings, ShoppingBag, Wheat } from "lucide-react";
 import { Button } from "./ui/button";
+import { brandName } from "@/lib/brand";
 import { formatDate } from "@/lib/format";
 import { updateClosing } from "@/app/admin/actions";
 
@@ -19,7 +20,7 @@ const links = [
 export function AdminNav() {
   const path = usePathname();
   return <header className="admin-header no-print">
-    <div className="admin-shell"><Link className="brand" href="/admin"><span><Wheat size={21} aria-hidden /></span>Little bakery</Link>
+    <div className="admin-shell"><Link className="brand" href="/admin"><span><Wheat size={21} aria-hidden /></span>{brandName}</Link>
       <nav aria-label="Správa pekárny">
         {links.map(({ href, label, icon: Icon }) => <Link href={href} key={href} aria-current={path === href ? "page" : undefined}>
           <Icon size={17} aria-hidden />{label}</Link>)}

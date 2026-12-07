@@ -1,4 +1,4 @@
-# Little bakery demo
+# Malé pekařství demo
 
 Open [the local catalog](http://127.0.0.1:3000). Use an isolated demo database and follow the setup in [README.md](../README.md). To reproduce this login, set these values before seeding the disposable demo database.
 

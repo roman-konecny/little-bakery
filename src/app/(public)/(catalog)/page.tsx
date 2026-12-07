@@ -1,11 +1,12 @@
 import { Clock3, MapPin } from "lucide-react";
 import { DatePicker, Storefront } from "@/components/storefront";
 import { catalog, getSettings } from "@/lib/bakery";
+import { brandName } from "@/lib/brand";
 import { dateSchema, localDate, selectableDates, WEEKDAYS, windowId } from "@/lib/domain";
 import { indexable, publicMetadata, serializeJsonLd, siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
-export const metadata = publicMetadata("Pečivo k vyzvednutí", "Prohlédněte si nabídku Little bakery a rezervujte si chléb nebo pečivo na vybraný den.", "/");
+export const metadata = publicMetadata("Pečivo k vyzvednutí", "Prohlédněte si nabídku Malého pekařství a rezervujte si chléb nebo pečivo na vybraný den.", "/");
 const schemaDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
@@ -17,7 +18,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const hours = Map.groupBy(week, day => day.windows.map(windowId).join(", "));
   const hasAddress = Boolean(street && city && postalCode);
   const structured = indexable && hasAddress ? {
-    "@context": "https://schema.org", "@type": "Bakery", name: "Little bakery", url: siteUrl.href,
+    "@context": "https://schema.org", "@type": "Bakery", name: brandName, url: siteUrl.href,
     telephone: phone || undefined,
     address: { "@type": "PostalAddress", streetAddress: street, addressLocality: city, postalCode, addressCountry: "CZ" },
     openingHoursSpecification: [...hours.values()].flatMap(days => days[0].windows.map(window => ({

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { brandName } from "./brand";
 
 export const siteUrl = new URL(process.env.SITE_URL || "http://localhost:3000");
 export const indexable = process.env.SEO_INDEXABLE === "true";
@@ -12,7 +13,7 @@ export function publicMetadata(title: string, description: string, pathname: str
     title, description, alternates: { canonical: pathname },
     robots: { index: indexable, follow: indexable },
     openGraph: {
-      type: "website", locale: "cs_CZ", siteName: "Little bakery", title,
+      type: "website", locale: "cs_CZ", siteName: brandName, title,
       description, url: pathname, images: [image || "/opengraph-image"],
     },
   };
