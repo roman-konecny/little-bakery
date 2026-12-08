@@ -59,7 +59,7 @@ The project has no published demo URL.
 
 ## Optional capabilities
 
-The server release flags `RELEASE_RECURRING` and `RELEASE_DEMAND_RECOMMENDATIONS` default to `false`. For local development, set them in `.env` and restart the server. In a deployment, use the host's runtime environment. Each released feature shows a checkbox in **Nastavení**. Change that checkbox and click its **Uložit** button. Both the release flag and the saved bakery setting must be on for the capability to work.
+The server release flags `RELEASE_RECURRING` and `RELEASE_DEMAND_RECOMMENDATIONS` default to `false`. For local development, set them in `.env` and restart the server. In a deployment, use the host's runtime environment. Each released feature has a switch in **Nastavení**. Changes save automatically. Both the release flag and the saved bakery setting must be on for the capability to work.
 
 **Naplánovat pečivo na pult** and **Uzavřít den** are part of the core **Sklad** workflow. The recommendations flag controls historical advice inside the counter planner. Existing recurring bookings retain their dates, price snapshots, capacity and pickup or cancellation workflow. Recurring schedules generate only when staff explicitly fill the booking horizon.
 

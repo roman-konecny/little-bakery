@@ -283,7 +283,7 @@ export function CheckoutForm({ products, date, dates, windows, customer, cardPay
         <legend>Kontaktní údaje</legend>
         <label>Jméno a příjmení<input name="name" autoComplete="name" minLength={2} maxLength={100} defaultValue={customer?.name} required /></label>
         <label>E-mail<input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={customer?.email} readOnly={!!customer} required /></label>
-        <label>Telefon <span className="optional">(nepovinné)</span><input name="phone" type="tel" autoComplete="tel" maxLength={32} /></label>
+        <label>Telefon<input name="phone" type="tel" autoComplete="tel" maxLength={32} required /></label>
       </fieldset>
     </div>
     <CartSummary cart={cart} checkout discount={reward?.price} rewardControl={rewardChoices.length > 0 && <label className="cart-reward">

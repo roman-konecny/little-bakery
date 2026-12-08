@@ -243,7 +243,27 @@
 .capability-settings { margin-top: 21px; }
 .capability-settings h2, .recurring-order h2, .recurring-create h2 { font: 760 18px var(--font-text); }
 .capability-row, .recurring-order { margin-top: 10px; border: 1px solid var(--border); padding: 14px; border-radius: 9px; background: var(--surface); }
-.capability-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.capability-switch[type="checkbox"] {
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.capability-switch::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.capability-switch:checked { background: var(--primary); color: white; }
+.capability-switch:checked::before { transform: translateX(16px); }
+.capability-switch:disabled { cursor: wait; opacity: .7; }
 .recurring-order header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .capability-row p, .recurring-order p { color: var(--muted); font-size: 13px; margin-top: 5px; }
 .recurring-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr)); gap: 12px; }

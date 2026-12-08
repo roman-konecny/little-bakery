@@ -100,7 +100,7 @@ type BookingOptions = { customerId?: string; stripe?: boolean; rewardProductId?:
 
 export async function createReservation(raw: unknown, source: Exclude<ReservationSource, "RECURRING">, options: BookingOptions = {}) {
   const parsed = orderSchema.safeParse(raw);
-  if (!parsed.success || (source === "ONLINE" && !parsed.data.email)) throw new DomainError("validation");
+  if (!parsed.success || (source === "ONLINE" && (!parsed.data.email || !parsed.data.phone))) throw new DomainError("validation");
   const result = await transaction(tx => bookReservation(tx, parsed.data, source, undefined, options));
   if (!options.stripe) logBooking(result.rows, source);
   else if (result.rows) log("payment.hold_created", { count: 1 });

@@ -134,14 +134,14 @@ export async function updateClosing(_: PickupResult, form: FormData) {
   });
 }
 
-export async function updateCapability(form: FormData) {
-  return action("settings.capability_updated", "/admin/settings", async () => {
-    const capability = z.enum(capabilities).safeParse(form.get("capability"));
-    if (!capability.success) throw new DomainError("validation");
-    await setCapability(capability.data, form.get("enabled") === "on");
-    revalidatePath("/admin");
-    revalidatePath("/admin/reservations");
+export async function updateCapability(value: string, enabled: boolean) {
+  return adminMutation("settings.capability_updated", async () => {
+    const capability = z.enum(capabilities).safeParse(value);
+    if (!capability.success || typeof enabled !== "boolean") throw new DomainError("validation");
+    await setCapability(capability.data, enabled);
+    revalidatePath("/admin/settings");
     revalidatePath("/", "layout");
+    return "Změna byla uložena.";
   });
 }
 

@@ -21,7 +21,7 @@ npm run build
 npm run start -- --hostname 127.0.0.1
 ~~~
 
-In PowerShell, use `npm.cmd` if script execution blocks `npm.ps1`. Sign in to **Nastavení → Volitelné funkce** after startup and save each bakery setting you plan to show. Enable **Zákaznické účty** before **Věrnostní karty**. Use `RELEASE_RECURRING=true` to show the weekly booking story. Test the walkthrough in [QA_STORIES.md](QA_STORIES.md) with one browser profile for the customer and another for the baker.
+In PowerShell, use `npm.cmd` if script execution blocks `npm.ps1`. Sign in to **Nastavení → Volitelné funkce** after startup and switch on each feature you plan to show. Enable **Zákaznické účty** before **Věrnostní karty**. Use `RELEASE_RECURRING=true` to show the weekly booking story. Test the walkthrough in [QA_STORIES.md](QA_STORIES.md) with one browser profile for the customer and another for the baker.
 
 Set `DEMO_SOCIAL_LOGIN=true` and restart to add simulated Google, Seznam.cz, and Facebook sign-in to the customer account page. This setting also works on the isolated hosted demo with seeding enabled and indexing disabled.
 
@@ -48,7 +48,7 @@ These steps use a paid Node **Web Service** with a pre-deploy migration command 
    | `SITE_URL`, `NEXTAUTH_URL` | The deployed HTTPS origin shown in the dashboard |
    | `NEXTAUTH_SECRET` | A new, stable random value held in the service environment |
    | `DEMO_SEED`, `SEO_INDEXABLE` | `true`, `false` |
-   | `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD` | Use the published pair in [DEMO.md](DEMO.md) to show the footer sign-ins on a disposable demo. Use a private pair for a private demo. |
+   | `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD` | Use the published pair in [DEMO.md](DEMO.md) to show the credentials on the sign-in pages on a disposable demo. Use a private pair for a private demo. |
    | `RELEASE_CUSTOMER_ACCOUNTS`, `RELEASE_LOYALTY_CARDS`, `RELEASE_STRIPE_PAYMENTS`, `STRIPE_DEMO_MODE` | `true` for the optional walkthroughs |
 
 4. After the first healthy deploy, open the service’s **Shell**, run `npm run db:seed`, and sign in to enable the features from **Nastavení**. Run the seed once against the demo database to create the catalog and examples.
@@ -67,7 +67,7 @@ The health responses should be 200. For checkout, expect `Cache-Control: private
 
 On an isolated demo, set `DEMO_SEED=true`, `SEO_INDEXABLE=false`, and the exact published admin pair from [DEMO.md](DEMO.md) in the running Node service’s environment. Run `npm run db:seed` against that same demo database and restart the Node service. The seed preserves existing admin passwords, so verify the published login if that address already exists.
 
-Set `RELEASE_CUSTOMER_ACCOUNTS=true` before restarting. Then enable **Zákaznické účty** in **Nastavení** to show the seeded customer sign-in alongside the admin sign-in under **Ukázkové přihlášení**.
+Set `RELEASE_CUSTOMER_ACCOUNTS=true` before restarting. Then enable **Zákaznické účty** in **Nastavení** to show the seeded customer sign-in alongside the admin sign-in under **Ukázkové přihlášení** on the respective sign-in pages.
 
 ## Switch the demo to the Stripe sandbox
 

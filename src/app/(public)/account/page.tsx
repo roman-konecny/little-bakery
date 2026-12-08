@@ -5,6 +5,7 @@ import { DemoLoginButtons } from "@/components/demo-login-buttons";
 import { activeCustomer } from "@/lib/auth";
 import { getCapabilities } from "@/lib/capabilities";
 import { db } from "@/lib/db";
+import { demoAdminCredentials, publishedDemoCustomer } from "@/lib/demo-credentials";
 import { demoLoginEnabled } from "@/lib/demo-login";
 import { fromDbDate } from "@/lib/domain";
 import { formatDate } from "@/lib/format";
@@ -25,8 +26,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     return <main className="reservation-page" id="obsah">
       <h1>Můj účet</h1>
       {registered === "1" && <p role="status" className="notice">Přihlaste se pomocí svého e-mailu a hesla.</p>}
-      <LoginForm customer />
       {demoLoginEnabled() && <DemoLoginButtons />}
+      <LoginForm customer demo={demoAdminCredentials() ? publishedDemoCustomer : null} />
       <Link className="back-link" href="/account/register">Vytvořit účet</Link>
     </main>;
   }

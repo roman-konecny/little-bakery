@@ -50,6 +50,7 @@ test("mobile guest booking reaches the tablet production and pickup workflow", a
   await expect(page).toHaveURL("/checkout?date=" + date);
   await checkoutWindow.selectOption({ index: 1 });
   await page.getByLabel("E-mail").fill("browser-guest@example.test");
+  await page.getByLabel("Telefon").fill("+420 123 456 789");
 
   const adminContext = await browser.newContext({ viewport: { width: 920, height: 800 } });
   try {
@@ -233,7 +234,7 @@ test("revalidates date-specific capacity when a phone order takes the last loaf"
     const response = await page.request.post("/api/reservations", {
       headers: { origin: new URL(page.url()).origin },
       data: {
-        key, date: first, window, name: "Availability fixture " + key, email: "private-fixture@example.test", phone: "",
+        key, date: first, window, name: "Availability fixture " + key, email: "private-fixture@example.test", phone: "+420 123 456 789",
         items: [{ productId: product.id, quantity: 1 }],
       },
     });
@@ -253,6 +254,7 @@ test("revalidates date-specific capacity when a phone order takes the last loaf"
     await page.getByLabel("Čas vyzvednutí").selectOption(window);
     await page.getByLabel("Jméno a příjmení").fill("Čekající zákazník");
     await page.getByLabel("E-mail").fill("last-loaf@example.test");
+    await page.getByLabel("Telefon").fill("+420 123 456 789");
     await admin.goto("/admin/reservations?date=" + first);
     await admin.getByRole("button", { name: "Nová telefonická rezervace" }).click();
     const phone = admin.getByRole("dialog", { name: "Telefonická rezervace" });
@@ -381,7 +383,7 @@ test("uses bakery opt-in for recurring management and keeps generated orders whe
     const window = await page.getByLabel("Čas vyzvednutí").locator("option").nth(1).getAttribute("value");
     const response = await request.post("/api/reservations", {
       headers: { origin: new URL(page.url()).origin },
-      data: { key: randomUUID(), date, window, name, email: "weekly-fixture@example.test", phone: "", items: [{ productId: product.id, quantity: 1 }] },
+      data: { key: randomUUID(), date, window, name, email: "weekly-fixture@example.test", phone: "+420 123 456 789", items: [{ productId: product.id, quantity: 1 }] },
     });
     expect(response.status()).toBe(201);
     await page.goto("/admin/login");
@@ -391,11 +393,8 @@ test("uses bakery opt-in for recurring management and keeps generated orders whe
     await expect(page).toHaveURL("/admin");
     expect((await page.goto(path))?.status()).toBe(404);
     await page.goto("/admin/settings");
-    const form = page.getByRole("form", { name: "Týdenní rezervace" });
-    const setting = form.getByRole("checkbox", { name: "Týdenní rezervace" });
-    const save = form.getByRole("button", { name: "Uložit", exact: true });
+    const setting = page.getByRole("switch", { name: "Týdenní rezervace" });
     await setting.check();
-    await save.click();
     await expect(page.getByRole("status")).toHaveText("Změna byla uložena.");
     await page.goto("/admin/reservations?date=" + date);
     await page.getByRole("button", { name: "Detail rezervace – " + name }).click();
@@ -409,7 +408,6 @@ test("uses bakery opt-in for recurring management and keeps generated orders whe
     await expect(profile.getByText("Pozastaveno")).toBeVisible();
     await page.goto("/admin/settings");
     await setting.uncheck();
-    await save.click();
     await expect(page.getByRole("status")).toHaveText("Změna byla uložena.");
     expect((await page.goto(path))?.status()).toBe(404);
     await page.goto("/admin/reservations?date=" + addDays(date, 7));
@@ -510,7 +508,7 @@ test("customer account owns only bookings made while signed in and has no admin 
     await page.goto("/checkout");
     const date = await page.getByLabel("Den vyzvednutí").inputValue();
     const window = await page.getByLabel("Čas vyzvednutí").locator("option").nth(1).getAttribute("value");
-    const order = { date, window, name, email, phone: "", items: [{ productId: product.id, quantity: 1 }] };
+    const order = { date, window, name, email, phone: "+420 123 456 789", items: [{ productId: product.id, quantity: 1 }] };
     const submit = (address?: string) => page.request.post("/api/reservations", {
       headers: { origin: new URL(page.url()).origin },
       data: { ...order, ...(address ? { email: address } : {}), key: randomUUID() },
@@ -661,9 +659,7 @@ test("demo checkout can decline, approve, and refund without Stripe", async ({ p
     await admin.getByRole("button", { name: "Přihlásit se" }).click();
     await expect(admin).toHaveURL("/admin");
     await admin.goto("/admin/settings");
-    const toggle = admin.getByRole("form", { name: "Testovací platby kartou" });
-    await toggle.getByRole("checkbox").check();
-    await toggle.getByRole("button", { name: "Uložit" }).click();
+    await admin.getByRole("switch", { name: "Testovací platby kartou" }).check();
     await expect(admin.getByText("Změna byla uložena.")).toBeVisible();
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto("/");
@@ -676,6 +672,7 @@ test("demo checkout can decline, approve, and refund without Stripe", async ({ p
     await page.getByLabel("Čas vyzvednutí").selectOption({ index: 1 });
     await page.getByLabel("Jméno a příjmení").fill(name);
     await page.getByLabel("E-mail").fill("demo-payment@example.test");
+    await page.getByLabel("Telefon").fill("+420 123 456 789");
     await page.getByRole("radio", { name: "Kartou nanečisto (demo)" }).check();
     await page.getByRole("button", { name: "Přejít k platbě" }).click();
     await expect(page.getByRole("heading", { name: "Simulace platby" })).toBeVisible();
@@ -743,7 +740,7 @@ test("customer earns a tenth stamp at pickup and can claim a free loaf", async (
     const window = await page.getByLabel("Čas vyzvednutí").locator("option").nth(1).getAttribute("value");
     const booking = await page.request.post("/api/reservations", {
       headers: { origin: new URL(page.url()).origin },
-      data: { date, window, name, email, phone: "", items: [{ productId: product.id, quantity: 10 }], key: randomUUID() },
+      data: { date, window, name, email, phone: "+420 123 456 789", items: [{ productId: product.id, quantity: 10 }], key: randomUUID() },
     });
     expect(booking.status()).toBe(201);
     await admin.goto("/admin/reservations?date=" + date);

@@ -6,6 +6,12 @@ import { useState } from "react";
 import { demoCredentialsId, demoProviderLabels, demoProviders, type DemoProvider } from "@/lib/demo-providers";
 import { Button } from "./ui/button";
 
+const providerIcons: Record<DemoProvider, string> = {
+  google: "G",
+  seznam: "S",
+  facebook: "f",
+};
+
 export function DemoLoginButtons() {
   const router = useRouter();
   const [pending, setPending] = useState<DemoProvider>();
@@ -33,7 +39,10 @@ export function DemoLoginButtons() {
     <p>Každá volba otevře vlastní ukázkový účet v tomto prohlížeči.</p>
     <div className="demo-login-buttons">
       {demoProviders.map(provider => <Button className="button secondary" key={provider} disabled={pending !== undefined} type="button"
-        onClick={() => login(provider)}>{pending === provider ? "Přihlašujeme…" : demoProviderLabels[provider]}</Button>)}
+        onClick={() => login(provider)}>
+        <span className="demo-provider-icon" data-provider={provider} aria-hidden="true">{providerIcons[provider]}</span>
+        {pending === provider ? "Přihlašujeme…" : demoProviderLabels[provider]}
+      </Button>)}
     </div>
     {error && <p className="notice error" role="alert">Ukázkové přihlášení se nezdařilo. Zkuste to znovu.</p>}
   </section>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, type FormEvent } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { signIn, signOut } from "next-auth/react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, ClipboardList, LogOut, Printer, Settings, ShoppingBag, Wheat } from "lucide-react";
@@ -88,8 +88,10 @@ export function AdminDateField({ date }: { date: string }) {
   </label>;
 }
 
-export function LoginForm({ customer = false }: { customer?: boolean }) {
-  const router = useRouter();
+export function LoginForm({ customer = false, demo }: {
+  customer?: boolean;
+  demo?: { email: string; password: string } | null;
+}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -104,8 +106,7 @@ export function LoginForm({ customer = false }: { customer?: boolean }) {
         redirect: false, callbackUrl: target,
       });
       if (result?.ok && !result.error) {
-        router.replace(target);
-        router.refresh();
+        window.location.assign(target);
         return;
       }
       setError(true);
@@ -115,6 +116,13 @@ export function LoginForm({ customer = false }: { customer?: boolean }) {
   return <form className="form-panel field-grid" onSubmit={submit}>
     <label>E-mail<input name="email" type="email" maxLength={254} autoComplete="username" required /></label>
     <label>Heslo<input name="password" type="password" maxLength={200} autoComplete="current-password" required /></label>
+    {demo && <details className="demo-tip">
+      <summary>Ukázkové přihlášení</summary>
+      <dl>
+        <div><dt>E-mail</dt><dd><code>{demo.email}</code></dd></div>
+        <div><dt>Heslo</dt><dd><code>{demo.password}</code></dd></div>
+      </dl>
+    </details>}
     {error && <p role="alert" className="notice error">Přihlášení se nezdařilo. Zkontrolujte údaje nebo to zkuste později.</p>}
     <Button type="submit" disabled={pending}>{pending ? "Přihlašujeme…" : "Přihlásit se"}</Button>
   </form>;

@@ -8,9 +8,9 @@ Open [the local catalog](http://127.0.0.1:3000). Use an isolated demo database a
 | Email | `demo@littlebakery.example` |
 | Password | `local-bakery-demo-2026` |
 
-Open **Ukázkové přihlášení** in the footer for links and published credentials. The tip appears on an unindexed demo configured with the exact admin credentials above.
+Open **Ukázkové přihlášení** on the sign-in page for published credentials. The tip appears on an unindexed demo configured with the exact admin credentials above.
 
-The seed also creates the shared customer below. Enable **Zákaznické účty** in **Nastavení** to show the customer login in the footer and try the account flow. Use synthetic contact details and reservations when signing in with this shared account.
+The seed also creates the shared customer below. Enable **Zákaznické účty** in **Nastavení** to show the credentials on the customer sign-in page and try the account flow. Use synthetic contact details and reservations when signing in with this shared account.
 
 | Field | Value |
 | --- | --- |

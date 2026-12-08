@@ -50,7 +50,7 @@ describe.runIf(process.env.RUN_DB_TESTS === "true")("bread loyalty cards", () =>
   }
 
   function order(email: string, quantity = 1) {
-    return { key: randomUUID(), date, window, name: marker, email, phone: "",
+    return { key: randomUUID(), date, window, name: marker, email, phone: "+420 123 456 789",
       items: [{ productId: breadId, quantity }] };
   }
 

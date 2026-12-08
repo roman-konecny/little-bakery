@@ -110,9 +110,6 @@ mark { background: transparent; }
 .footer-links { display: flex; gap: 18px; color: var(--muted); font-size: 13px; }
 .demo-tip { padding: 0 0 14px; color: var(--muted); font-size: 13px; }
 .demo-tip summary { width: fit-content; color: var(--muted); font-weight: 600; }
-.demo-tip-logins { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 16px 24px; max-width: 34rem; margin-top: 12px; }
-.demo-tip h2 { color: var(--primary); font: inherit; font-weight: 650; }
-.demo-tip h2 a { text-decoration: underline; text-underline-offset: 3px; }
 .demo-tip dl { display: grid; gap: 5px; margin: 7px 0 0; }
 .demo-tip dt { font-size: 12px; }
 .demo-tip dd { margin: 0; color: var(--foreground); overflow-wrap: anywhere; }
@@ -150,7 +147,19 @@ input[type=checkbox] { accent-color: var(--primary); }
 .reservation-page .form-panel { margin-top: 16px; }
 .demo-login-panel p { color: var(--muted); }
 .demo-login-buttons { display: grid; width: 100%; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
-.demo-login-buttons .button { width: 100%; min-height: 44px; }
+.demo-login-buttons .button { width: 100%; min-height: 44px; gap: 8px; }
+.demo-provider-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  font: 700 14px/1 Arial, sans-serif;
+}
+.demo-provider-icon[data-provider="google"] { color: #174ea6; background: #e8f0fe; }
+.demo-provider-icon[data-provider="seznam"] { color: white; background: #c90000; }
+.demo-provider-icon[data-provider="facebook"] { color: white; background: #0866ff; }
 .reservation-page .status-tag { margin: 14px 0 0; }
 .reservation-page .back-link { margin: 12px 0 0; }
 .loyalty-card { background: #edf2e8; }

@@ -50,7 +50,7 @@ describe.runIf(process.env.RUN_DB_TESTS === "true")("Stripe booking lifecycle wi
     products.push(product.id);
     return {
       product,
-      order: { key: randomUUID(), window, date, name: marker, email: "private-payment@example.test", phone: "",
+      order: { key: randomUUID(), window, date, name: marker, email: "private-payment@example.test", phone: "+420 123 456 789",
         items: [{ productId: product.id, quantity: 1 }] },
     };
   }

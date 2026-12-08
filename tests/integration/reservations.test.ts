@@ -22,7 +22,7 @@ describe.runIf(process.env.RUN_DB_TESTS === "true")("reservations with PostgreSQ
   }
 
   function order(items: { productId: string; quantity: number; unitPrice?: number }[]) {
-    return { key: randomUUID(), date, window, name: run, email: "private-fixture@example.test", phone: "", items };
+    return { key: randomUUID(), date, window, name: run, email: "private-fixture@example.test", phone: "+420 123 456 789", items };
   }
 
   beforeAll(async () => {
@@ -98,6 +98,8 @@ describe.runIf(process.env.RUN_DB_TESTS === "true")("reservations with PostgreSQ
     expect(await db.reservationItem.count({ where: { productId: first } })).toBe(0);
     await expect(createReservation({ ...order([{ productId: first, quantity: 1 }]), window: "00:00–01:00" }, "ONLINE")).rejects.toThrow("window");
     await expect(createReservation(order([{ productId: first, quantity: 2, unitPrice: 1 }]), "ONLINE")).rejects.toThrow("validation");
+    await expect(createReservation({ ...order([{ productId: first, quantity: 1 }]), phone: "" }, "ONLINE"))
+      .rejects.toThrow("validation");
     const { token } = await createReservation(order([{ productId: first, quantity: 8 }]), "ONLINE");
     const changed = await db.product.update({ where: { id: first }, data: { price: 12000, name: "New loaf" } });
     expect((await reservationByToken(token))?.items[0]).toMatchObject({ unitPrice: 9500, productName: "Test loaf", quantity: 8 });

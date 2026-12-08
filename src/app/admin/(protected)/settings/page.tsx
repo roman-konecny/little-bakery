@@ -1,4 +1,5 @@
 import { AdminNotice, type AdminQuery } from "@/components/admin";
+import { CapabilityToggle } from "@/components/capability-toggle";
 import { WeeklyPickupHours } from "@/components/pickup-window-picker";
 import { Button } from "@/components/ui/button";
 import { requireAdminPage } from "@/lib/auth";
@@ -6,7 +7,7 @@ import { getSettings } from "@/lib/bakery";
 import { capabilities, getCapabilities, isReleased } from "@/lib/capabilities";
 import { MAX_PICKUP_WINDOWS, WEEKDAYS } from "@/lib/domain";
 import { checkoutProvider } from "@/lib/stripe-config";
-import { updateCapability, updateSettings } from "../../actions";
+import { updateSettings } from "../../actions";
 
 export const metadata = { title: "Nastavení" };
 
@@ -44,15 +45,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     </form>
     {released.length > 0 && <section className="capability-settings" aria-label="Volitelné funkce">
       <h2>Volitelné funkce</h2>
-      {released.map(capability => <form action={updateCapability} className="capability-row" key={capability}
-        aria-label={featureText[capability].label}>
-        <input type="hidden" name="capability" value={capability} />
-        <div><label className="check"><input type="checkbox" name="enabled" defaultChecked={enabled[capability]} /> {featureText[capability].label}</label>
-          <p>{capability === "stripe" && paymentProvider === "DEMO" ? "Demo simuluje platby i vrácení peněz." : featureText[capability].help}</p>
-          {capability === "loyalty" && !enabled.accounts && <p>Nejdřív zapněte zákaznické účty.</p>}
-          {capability === "stripe" && !paymentProvider && <p>Chybí testovací klíč Stripe nebo podpisový klíč webhooku.</p>}</div>
-        <Button className="ops-button quiet" type="submit">Uložit</Button>
-      </form>)}
+      {released.map(capability => <div className="capability-row" key={capability}>
+        <CapabilityToggle capability={capability} label={featureText[capability].label} enabled={enabled[capability]} />
+        <p>{capability === "stripe" && paymentProvider === "DEMO" ? "Demo simuluje platby i vrácení peněz." : featureText[capability].help}</p>
+        {capability === "loyalty" && !enabled.accounts && <p>Nejdřív zapněte zákaznické účty.</p>}
+        {capability === "stripe" && !paymentProvider && <p>Chybí testovací klíč Stripe nebo podpisový klíč webhooku.</p>}
+      </div>)}
     </section>}
   </>;
 }
