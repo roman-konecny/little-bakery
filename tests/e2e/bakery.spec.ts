@@ -449,9 +449,8 @@ test("turns demand advice on and off and keeps the existing plan", async ({ page
     const planned = await loaf.getByRole("spinbutton").inputValue();
     await expect(loaf).not.toContainText("Doporučení");
     await page.goto("/admin/settings");
-    const form = page.getByRole("form", { name: "Doporučení pro pult" });
-    await form.getByRole("checkbox").check();
-    await form.getByRole("button", { name: "Uložit" }).click();
+    const enabled = page.getByRole("switch", { name: "Doporučení pro pult" });
+    await enabled.check();
     await expect(page.getByRole("status")).toHaveText("Změna byla uložena.");
     await page.goto(path);
     await openPlan.click();
@@ -461,10 +460,8 @@ test("turns demand advice on and off and keeps the existing plan", async ({ page
     await expect(page.getByRole("form", { name: "Plán pro pult – Křupavý rohlík" })).toContainText("Málo údajů");
 
     await page.goto("/admin/settings");
-    const enabled = form.getByRole("checkbox");
     await expect(enabled).toBeChecked();
     await enabled.uncheck();
-    await form.getByRole("button", { name: "Uložit" }).click();
     await expect(page.getByRole("status")).toHaveText("Změna byla uložena.");
     await expect(enabled).not.toBeChecked();
     await page.goto(path);
@@ -501,10 +498,10 @@ test("customer account owns only bookings made while signed in and has no admin 
     await admin.getByRole("button", { name: "Přihlásit se" }).click();
     await expect(admin).toHaveURL("/admin");
     await admin.goto("/admin/settings");
-    const toggle = admin.getByRole("form", { name: "Zákaznické účty" });
-    await toggle.getByRole("checkbox").check();
-    await toggle.getByRole("button", { name: "Uložit" }).click();
-    await expect(toggle.getByRole("checkbox")).toBeChecked();
+    const toggle = admin.getByRole("switch", { name: "Zákaznické účty" });
+    await toggle.check();
+    await expect(admin.getByRole("status")).toHaveText("Změna byla uložena.");
+    await expect(toggle).toBeChecked();
     await page.goto("/checkout");
     const date = await page.getByLabel("Den vyzvednutí").inputValue();
     const window = await page.getByLabel("Čas vyzvednutí").locator("option").nth(1).getAttribute("value");
@@ -553,7 +550,7 @@ test("customer account owns only bookings made while signed in and has no admin 
   }
 });
 
-test("the mobile demo footer offers the seeded customer login when accounts are enabled", async ({ page }) => {
+test("mobile demo credentials appear on their respective sign-in pages", async ({ page }) => {
   const demo = demoAdminCredentials();
   test.skip(!demo || process.env.RELEASE_CUSTOMER_ACCOUNTS !== "true", "The published demo and accounts release are required.");
   const db = new PrismaClient();
@@ -563,17 +560,19 @@ test("the mobile demo footer offers the seeded customer login when accounts are 
     await db.bakerySettings.update({ where: { id: 1 }, data: { customerAccountsEnabled: false } });
     await page.goto("/");
     const footer = page.getByRole("contentinfo");
-    const tip = footer.getByText("Ukázkové přihlášení", { exact: true });
-    await tip.click();
-    await expect(footer.getByText(demo!.email)).toBeVisible();
-    await expect(footer.getByText(publishedDemoCustomer.email)).toHaveCount(0);
+    await expect(footer.getByText("Ukázkové přihlášení", { exact: true })).toHaveCount(0);
+    await page.goto("/admin/login");
+    await page.getByText("Ukázkové přihlášení", { exact: true }).click();
+    await expect(page.getByText(demo!.email, { exact: true })).toBeVisible();
+    await expect(page.getByText(publishedDemoCustomer.email, { exact: true })).toHaveCount(0);
+    expect((await page.goto("/account"))?.status()).toBe(404);
 
     await db.bakerySettings.update({ where: { id: 1 }, data: { customerAccountsEnabled: true } });
-    await page.reload();
-    await tip.click();
-    await expect(footer.getByText(publishedDemoCustomer.email)).toBeVisible();
+    await page.goto("/account");
+    await page.getByText("Ukázkové přihlášení", { exact: true }).click();
+    await expect(page.getByText(publishedDemoCustomer.email, { exact: true })).toBeVisible();
+    await expect(page.getByText(demo!.email, { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    await footer.getByRole("link", { name: "Zákaznický účet" }).click();
     await page.getByLabel("E-mail").fill(publishedDemoCustomer.email);
     await page.getByLabel("Heslo").fill(publishedDemoCustomer.password);
     await page.getByRole("button", { name: "Přihlásit se" }).click();
@@ -757,6 +756,7 @@ test("customer earns a tenth stamp at pickup and can claim a free loaf", async (
     await page.getByRole("button", { name: "Přidat " + product.name }).click();
     await page.goto("/checkout");
     await page.getByLabel("Čas vyzvednutí").selectOption({ index: 1 });
+    await page.getByLabel("Telefon").fill("+420 123 456 789");
     await page.getByLabel("Věrnostní odměna").selectOption(product.id);
     await expect(page.getByText("Bez platby.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Potvrdit rezervaci" }).click();
