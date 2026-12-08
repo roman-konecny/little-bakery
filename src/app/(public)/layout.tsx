@@ -21,7 +21,6 @@ export default async function PublicLayout({ children }: { children: React.React
       <div className="footer-main">
         <span className="footer-brand">{brandName}</span>
         <div className="footer-links">
-          <Link href="/#vyzvednuti">Vyzvednutí</Link>
           {accounts && <Link href="/account">Můj účet</Link>}
           <Link href="/admin">Pro pekárnu</Link>
         </div>
